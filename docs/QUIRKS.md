@@ -282,3 +282,24 @@ work this way. Shrink Volume uses the count and needs more than 15, although a c
 
 `daily_metrics` keeps 10 decimals below 1,000 and 6 above. Without this, noise in the last digits
 could make the same report differ between runs.
+
+## Daily run
+
+### A day with no files is not an error
+*Built*
+
+`daily` cannot tell a holiday from files that are not out yet, so it reports both as "nothing for
+today" and asks again next time. An older trading day that is still missing is shown as `CHECK`.
+
+### Reports are still written if corporate actions cannot be downloaded
+*Built*
+
+**Why:** Most figures use turnover, which a split does not change. A new split could be missed that
+day, so the summary shows `CHECK`. The next run picks it up, but it does not rewrite reports from
+earlier days; use `report all <date>` for that.
+
+### Backups hold only the loaded data
+*Built*
+
+Everything else can be worked out from it with `prepare`, so a backup is about 190 MB instead of
+700 MB.

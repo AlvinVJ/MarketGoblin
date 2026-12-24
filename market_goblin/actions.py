@@ -60,6 +60,10 @@ def run(folder: Path, start: date, end: date, trading_days: list[date], pause: f
         lines = _check_bse(data)
         path = folder / "bse" / f"{start:%Y%m%d}_{end:%Y%m%d}.csv"
         _save(path, data)
+        # This list covers what the earlier ones from the same start did.
+        for old in path.parent.glob(f"{start:%Y%m%d}_????????.csv"):
+            if old.name < path.name:
+                old.unlink()
         print(f"BSE: {len(lines) - 1} lines saved to {path}\n  Columns: {lines[0]}")
     except LoadError as error:
         good = False

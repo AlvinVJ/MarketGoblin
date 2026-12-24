@@ -1,7 +1,7 @@
 # market-goblin
 
-Loads NSE and BSE daily price and delivery files into a DuckDB database.
-Reports come in later phases; see [docs/PLAN.md](docs/PLAN.md).
+Loads NSE and BSE daily price and delivery files into a DuckDB database
+and writes daily reports from it. How it was built is in [docs/PLAN.md](docs/PLAN.md).
 Data oddities and the choices behind the code are in [docs/QUIRKS.md](docs/QUIRKS.md).
 Ideas not built yet are in [docs/TO-DO.md](docs/TO-DO.md).
 The old app's formulas, kept as the baseline, are in [docs/FORMULAS.md](docs/FORMULAS.md).
@@ -25,6 +25,39 @@ If PowerShell blocks the script, run
 `Set-ExecutionPolicy -Scope Process Bypass` first.
 
 The `.venv` folder is not in git. Run the setup script after cloning on any machine.
+
+## Every trading day
+
+    python -m market_goblin daily
+
+Run it in the evening. It downloads and loads what is missing, works out the figures, writes all
+reports, and backs up. It is safe to run at any time and as often as you like:
+
+- On a holiday, or before the files are out, it says there is nothing for today. BSE's delivery
+  file can come as late as 8:30 pm.
+- After missed days, it catches up and writes the reports for each of them (up to 10).
+- If something fails, the summary at the end names the step. Fix it and run it again.
+
+| Summary says | Meaning |
+| --- | --- |
+| `ok` | Done |
+| `CHECK` | It carried on, but something needs a look |
+| `FAILED` | That step did not finish |
+
+Reports are in `data/reports/<date>/`, and a log of each day's runs is in `data/logs/`.
+
+To run it by itself at 9:30 pm on weekdays (Linux), add this line with `crontab -e`, using your own
+folder. The computer has to be on at that time.
+
+    30 21 * * 1-5 cd /home/you/Projects/market-goblin && .venv/bin/python -m market_goblin daily
+
+### Backups
+
+Each run saves the loaded data to `data/backups/` and keeps the newest 3. That is the same disk as
+the database, so set `backup_folder` in `settings.toml` to another disk or a synced folder.
+
+To restore, copy a backup over `data/market_goblin.duckdb` and run
+`python -m market_goblin prepare`.
 
 ## Load history
 
@@ -144,4 +177,5 @@ fills `daily_metrics` using the rules in `experiments/agreed.toml`. Takes about 
 - `securities`: a view of each security with its first and last date
 - `load_log`: row counts for every load
 
-The database and downloads live in `data/`, which git ignores. Back them up separately.
+The database and downloads live in `data/`, which git ignores. `daily` backs up the loaded data, but
+not the downloaded files.

@@ -4,3 +4,6 @@ raw_folder = "data/raw"      # daily files go in data/raw/YYYY-MM-DD/
 
 history_start = 2025-08-01   # first date the reports need
 pause_seconds = 6            # wait between downloads; lower it and an exchange may block you
+
+backup_folder = "data/backups"   # better on another disk or a synced folder
+backups_to_keep = 3              # each is about 190 MB

@@ -17,8 +17,8 @@ def bhav(exchange, *securities):
     )
 
 
-NSE_PRICES = bhav("NSE", (1, "INE000000001", "AAA", "EQ"), (2, "INE000000002", "BBB", "BE"))
-BSE_PRICES = bhav("BSE", (500001, "INE000000001", "AAA", "A"), (500002, "INE000000003", "CCC", "X"))
+NSE_PRICES = bhav("NSE", (1, "INE000101011", "AAA", "EQ"), (2, "INE000201012", "BBB", "BE"))
+BSE_PRICES = bhav("BSE", (500001, "INE000101011", "AAA", "A"), (500002, "INE000301013", "CCC", "X"))
 NSE_DELIVERY = """Security Wise Delivery Position - Compulsory Rolling Settlement
 10,MTO,23122026,1,0000002
 Trade Date <23-DEC-2026>,Settlement Type <N>

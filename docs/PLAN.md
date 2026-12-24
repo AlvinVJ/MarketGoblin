@@ -7,7 +7,7 @@
 | 3 | Classify stocks, adjust for corporate actions, daily measures | Done, 24 December 2026 |
 | 4 | Report runner and Volume Spike | Built; a few stocks still to be checked by hand |
 | 5 | Main, TradeWorth and Shrink Volume reports | Done, 24 December 2026 |
-| 6 | One command for daily use | Not started |
+| 6 | One command for daily use | Built; to be used for several trading days |
 
 Phase 1 check: the 23 December 2026 files stored 3,765 NSE and 5,011 BSE rows, and
 loading them twice left the counts unchanged.
@@ -27,3 +27,7 @@ Phase 5 check: `experiments/baseline.toml` gives the same picks as the reports `
 for 23 December 2026, and the same figures except some spike counts (docs/FORMULAS.md, section
 7). The new picks matched a separate calculation, reports for 27 November were the same with
 later days removed, and running everything twice gave identical files.
+
+Phase 6 check: with 23 December removed from a copy of the real data, `daily` loaded it again and
+wrote the same reports. The downloads themselves were pretend, so the first evening run is the real
+test.
