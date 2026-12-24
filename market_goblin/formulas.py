@@ -212,7 +212,7 @@ def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
     reports = formulas["reports"]
 
     used = set(extra)
-    for text in [*columns.values(), *(calc for calc, _ in history.values()),
+    for text in [formulas["every_report"]["rule"], *columns.values(), *(calc for calc, _ in history.values()),
                  *(r[k] for r in reports.values() for k in ("rule", "order") if k in r)]:
         used |= _names(text)
     # "dt_3m_prev1" needs "dt_3m" first.
@@ -267,4 +267,5 @@ def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
                if report.get("top") else "")
         con.execute(f"insert into {table} select '{name}', market, day, listed_isin, symbol "
                     f"from worked where market in ({_quoted(report['groups'])}) "
+                    f"and ({formulas['every_report']['rule']}) "
                     f"and ({report['rule']}) {top}")

@@ -66,6 +66,10 @@ spike_count = ["count(*) filter (where spike > 1.1)", "spikes"]    # M7
 shrink_avg = ["avg(shrink)", "shrinks"]
 shrink_max = ["max(shrink)", "shrinks"]
 
+# A condition added to every report's rule.
+[every_report]
+rule = "true"
+
 [reports.volume_spike]    # R2
 groups = ["common"]
 rule = """(qty + qty_prev1) / 2 >= 2 * qty_3m and gain > 0

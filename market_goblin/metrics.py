@@ -54,8 +54,9 @@ def show(con, name: str, day: date | None) -> None:
           f"ISIN {value['listed_isin']}, {value['days_13m']} days of history in 13 months)")
     if value["restricted"]:
         print("Restricted: every trade is delivered, so it cannot show a delivery spike.")
-    elif value["restricted_3m"]:
-        print(f"Restricted on {value['restricted_3m']} of its last {value['days_3m']} days.")
+    if 0 < value["recent_restricted"] < value["recent_days"]:
+        print(f"Reports skip it: restricted on {value['recent_restricted']} of its last "
+              f"{value['recent_days']} days, so its averages mix two sets of rules.")
     print()
     for key, label in LABELS.items():
         print(f"{label:<24}{number(key):>18}")

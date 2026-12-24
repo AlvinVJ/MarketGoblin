@@ -38,19 +38,38 @@ after the stock returns to `EQ`. On NSE, 639 stocks made this move at least once
 
 **Effect:** A stock that is always restricted never shows a spike.
 
-### Moving into a restricted series makes trades look bigger
-*Proposed, for Phase 4*
+### Reports skip stocks that recently changed series
+*Built*
 
-**Quirk:** When a common stock becomes restricted, its rupees per trade (TW) rise by about 42%
-even though turnover falls by about 78%, because the small same-day trades disappear. Measured
-over 10 days before and after 745 moves. TW compared across the move is then misleading.
+**Quirk:** Entering a restricted series bans same-day trades. The small ones disappear, so the
+average trade looks bigger although nobody is trading bigger.
 
-**Size:** Stocks that changed in the past 3 months are 14% of common stocks, but 27% of Volume
-Spike picks.
+| | Rupees per trade | Turnover |
+| --- | --- | --- |
+| Entering (144 stocks) | up about 38% | down about 82% |
+| Leaving (209 stocks) | down about 43% | up about 60% |
 
-**Proposal:** Reports skip a stock whose status changed in the past 3 months. `daily_metrics`
-has `restricted_3m` and `days_3m`; the status changed if the first is above 0 but below the
-second.
+Medians for common stocks since 1 September 2026, 10 days before and after. `OMNI` went from
+Rs 17,977 to Rs 45,848 a trade on 3 November 2026 while its turnover fell by 94%.
+
+**Decision:** Every report skips a stock that was restricted on some, but not all, of its days
+in the past 3 months. A stock that is always restricted stays in, because it is compared with
+itself under the same rules.
+
+**Why not the alternatives:**
+
+- *Keep them all:* a stock is about 8 times as likely as normal to be picked by Volume Spike
+  in its first 10 days after entering.
+- *Skip only while restricted:* stocks that have just left would be compared with an average
+  that is too high, hiding real spikes.
+
+**Effect:** Volume Spike gives 27.5 stocks a day instead of 37.6. About 14% of common stocks
+are left out at any time, so a real signal in those 3 months is missed. The false picks mostly
+end after 40 to 50 days, so a shorter period could be tried: change `recent` in
+`experiments/agreed.toml`.
+
+**Not covered:** Stocks that recently joined a second exchange stay in. Their trade size falls,
+which can hide a spike but does not create one.
 
 ### Other blank delivery quantities stay blank
 *Built*
@@ -134,8 +153,9 @@ BSE-only, or was in no group at all.
 
 - If a common stock trades on only one exchange that day, that exchange's figures are used.
   The old app dropped the day.
-- When a stock joins a second exchange, its history carries on. Its trade size can still shift,
-  because trades on BSE are usually smaller.
+- When a stock joins a second exchange, its history carries on, but its trade size can shift.
+  For 289 BSE stocks that joined NSE, rupees per trade fell by about a third in the first two
+  weeks while turnover rose by about 28%. This can hide a Volume Spike; it does not create them.
 
 ### Only company shares are included
 *Built*

@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from market_goblin import db, metrics, prepare
+from market_goblin import db, formulas, metrics, prepare
 from market_goblin.errors import LoadError
 
 pytest.importorskip("duckdb")
@@ -86,7 +86,24 @@ def test_restricted_days_are_all_delivered_but_never_a_spike(market):
     assert get(market, "restricted, dpct, spike, spike_count", "MOVES", 7) == (True, 100, None, 0)
     # The five days at 100% are left out: (400 * 6 + 800) / 7 days = 457.
     assert get(market, "dpct_13m", "MOVES", 11)[0] == pytest.approx(3200 / 70)
-    assert get(market, "spike, restricted_3m, days_3m", "MOVES", 11) == (1.75, 5, 12)
+    assert get(market, "spike, recent_restricted, recent_days", "MOVES", 11) == (1.75, 5, 12)
+
+
+def test_reports_skip_stocks_that_changed_series_recently(market):
+    for n in range(20):
+        for number, code in ((1, "NEVER"), (2, "ALWAYS"), (3, "ENTERED"), (4, "LEFT")):
+            held = {"NEVER": False, "ALWAYS": True, "ENTERED": n >= 10, "LEFT": n < 10}[code]
+            series, delivered = ("BE", None) if held else ("EQ", 400)
+            volume = 1000 if n < 19 else 9000
+            market.add(n, "NSE", code, series, isin(number), volume, delivered)
+            market.add(n, "BSE", str(number), "A", isin(number), volume, 400)
+    market.finish()
+    rules, _ = formulas.load("agreed")
+    rules["reports"]["volume_spike"]["rule"] = "(tw + tw_prev1) / 2 >= 2 * tw_3m"
+    formulas.build(market.con, rules, "picks")
+    found = market.con.execute("select distinct symbol from picks where day = ? "
+                               "and report = 'volume_spike' order by 1", [day(19)]).fetchall()
+    assert found == [("ALWAYS",), ("NEVER",)]
 
 
 def test_show_and_out_of_date_figures(market, capsys):
