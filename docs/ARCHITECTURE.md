@@ -579,7 +579,7 @@ Built-in protection:
     python -m pytest
     python -m pytest tests/test_reports.py
 
-There are 89. They use small made-up files and a temporary database, so they need no internet and
+There are 90. They use small made-up files and a temporary database, so they need no internet and
 never touch your data.
 
 | File | Checks |

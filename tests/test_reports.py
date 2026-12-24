@@ -174,6 +174,25 @@ def test_main_keeps_the_old_columns_and_lists_everything(shipped):
         "100.0", "yes", "yes")
 
 
+def test_shrink_volume_200_day_high(tmp_path):
+    market = Market(tmp_path)
+    for n in range(210):
+        # QUIET is at its quietest on day 205. NEW starts on day 20.
+        market.add(n, "NSE", "QUIET", "EQ", isin(1), 100 if n == 205 else 1000, 50)
+        if n >= 20:
+            market.add(n, "NSE", "NEW", "EQ", isin(2), 100 if n == 205 else 1000, 50)
+    market.reports = formulas.REPORTS
+    market.finish()
+
+    def column(n):
+        rows = run(market, "main", day(n))["REPORT_NSE_ONLY.csv"]
+        return {r["Nse Symbol"]: r["Shrink volume 200-day high"] for r in rows}
+
+    assert column(198)["QUIET"] == ""
+    assert column(205) == {"QUIET": "True", "NEW": ""}
+    assert column(206) == {"QUIET": "False", "NEW": ""}
+
+
 def test_a_later_split_does_not_change_the_published_figures(shipped):
     (shipped.folder / "fix.toml").write_text(
         f'[[correction]]\nlisting = "NSE:RISER"\nex_date = {day(59)}\nshares = 2\n')

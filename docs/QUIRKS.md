@@ -270,6 +270,16 @@ only a few days, a "13-month" average covers just those days.
 The first 41 columns have the old names in the old order, so existing spreadsheets still work.
 "Traders" in them means trades. New columns are added at the end.
 
+### "Shrink volume 200-day high" counts trading days
+*Built*
+
+This column in Main is True when today's SHRINK VOLUME is the highest of the last 200 trading days,
+today included, and False when it is not. A tie counts as True.
+
+It is blank when the stock's first trading day in the last 13 months was less than 200 trading days
+ago, since almost any day could be its highest. That covers new listings, and the few stocks that
+came back after a very long gap.
+
 ### The spike count rounds, while PERCENT SPIKE is cut
 *Built, kept from the old app*
 

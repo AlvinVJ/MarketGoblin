@@ -10,6 +10,7 @@ bse_restricted = ["T", "TS", "XT", "MT", "Z", "ZP", "P", "R"]
 
 [periods]
 4d_before = "4 sessions before today"
+200s = "200 sessions"
 recent = "3 months"                    # how far back a change of series counts
 
 # Restricted days are always 100% delivered, so they would distort the average.
@@ -23,6 +24,8 @@ v_price = "close / close_4d_before"    # M6, always the 4 days before the report
 [history]
 spike_count = ["count(*) filter (where not restricted and round(dpct / dpct_13m, 2) > 1.1)", "spikes"]
 days_13m = ["count(*)", "13m"]         # how much history is behind the 13-month averages
+shrink_200s_max = ["max(shrink)", "200s"]
+days_since_first = ["sn - min(sn)", "13m"]    # trading days since its first in 13 months
 recent_days = ["count(*)", "recent"]
 recent_restricted = ["count(*) filter (where restricted)", "recent"]
 
