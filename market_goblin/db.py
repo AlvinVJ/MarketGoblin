@@ -4,6 +4,8 @@ import csv
 import tempfile
 from pathlib import Path
 
+from .errors import LoadError
+
 PRICE_COLUMNS = {
     "trade_date": "DATE", "exchange": "VARCHAR", "code": "VARCHAR",
     "series": "VARCHAR", "isin": "VARCHAR", "symbol": "VARCHAR", "name": "VARCHAR",
@@ -22,7 +24,10 @@ def connect(path: Path):
     import duckdb
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    con = duckdb.connect(str(path))
+    try:
+        con = duckdb.connect(str(path))
+    except duckdb.IOException as error:
+        raise LoadError(f"Cannot open the database; is another program using it?\n  {error}")
     con.execute(schema_sql())
     return con
 

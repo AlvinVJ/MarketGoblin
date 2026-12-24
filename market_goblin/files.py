@@ -6,7 +6,7 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-from .errors import LoadError
+from .errors import LoadError, WrongDate
 
 
 def patterns(day: date) -> dict[str, str]:
@@ -44,10 +44,29 @@ def _walk(folder: Path):
             yield path.name, str(path), path.read_bytes
 
 
-def find_files(folder: Path, day: date) -> dict[str, tuple[str, str]]:
-    """Return {kind: (where it was found, text)} for all four files."""
-    if not folder.is_dir():
-        raise LoadError(f"Folder not found: {folder}")
+def _decode(data: bytes, where: str) -> str:
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise LoadError(f"{where} is not readable text; download it again")
+
+
+def find_in_download(kind: str, name: str, data: bytes, day: date) -> str:
+    """Return the text of one downloaded file, unzipping it if needed."""
+    if not name.lower().endswith(".zip"):
+        return _decode(data, name)
+    pattern = patterns(day)[kind]
+    any_date = re.sub(r"\d{4,}(?=_F|\\)", r"\\d+", pattern, count=1)
+    for member, where, read in _walk_zip(io.BytesIO(data), name):
+        if re.fullmatch(pattern, member, re.IGNORECASE):
+            return _decode(read(), where)
+        if re.fullmatch(any_date, member, re.IGNORECASE):
+            raise WrongDate(f"{name} contains {member}")
+    raise LoadError(f"{name} does not contain the expected file")
+
+
+def locate(folder: Path, day: date) -> dict[str, tuple[str, bytes]]:
+    """Return {kind: (where it was found, contents)} for the files that are there."""
     found: dict[str, tuple[str, bytes]] = {}
     for name, where, read in _walk(folder):
         for kind, pattern in patterns(day).items():
@@ -59,7 +78,15 @@ def find_files(folder: Path, day: date) -> dict[str, tuple[str, str]]:
                     f"Two different copies of {name}:\n  {found[kind][0]}\n  {where}"
                 )
             found[kind] = (where, data)
+    return found
+
+
+def find_files(folder: Path, day: date) -> dict[str, tuple[str, str]]:
+    """Return {kind: (where it was found, text)} for all four files."""
+    if not folder.is_dir():
+        raise LoadError(f"Folder not found: {folder}")
+    found = locate(folder, day)
     missing = [p.replace("\\", "") for k, p in patterns(day).items() if k not in found]
     if missing:
         raise LoadError(f"Missing in {folder}: {', '.join(missing)}")
-    return {k: (where, data.decode("utf-8-sig")) for k, (where, data) in found.items()}
+    return {k: (where, _decode(data, where)) for k, (where, data) in found.items()}

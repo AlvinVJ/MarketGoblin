@@ -5,7 +5,7 @@ import io
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-from .errors import LoadError
+from .errors import LoadError, WrongDate
 
 # our column name -> (column name in the UDiFF bhavcopy, type)
 BHAV_COLUMNS = {
@@ -50,7 +50,7 @@ def parse_bhavcopy(text: str, exchange: str, day: date, source: str) -> list[dic
         if any(record[c] is None for c in needed):
             raise LoadError(f"{source} line {line}: line is cut short")
         if record["TradDt"] != day.isoformat():
-            raise LoadError(f"{source} line {line}: date is {record['TradDt']}, expected {day}")
+            raise WrongDate(f"{source} line {line}: date is {record['TradDt']}, expected {day}")
         if record["Src"] != exchange:
             raise LoadError(f"{source} line {line}: exchange is {record['Src']}, expected {exchange}")
         row = {
@@ -93,7 +93,7 @@ def parse_nse_delivery(text: str, day: date, source: str) -> dict[tuple[str, str
             qty = _convert(fields[5], int, source, line, "deliverable quantity")
             _add(result, (fields[2].strip(), fields[3].strip()), qty, source, line)
     if file_day != day:
-        raise LoadError(f"{source}: trade date is {file_day}, expected {day}")
+        raise WrongDate(f"{source}: trade date is {file_day}, expected {day}")
     if expected_rows != len(result):
         raise LoadError(
             f"{source}: header says {expected_rows} rows, found {len(result)}; "
@@ -114,7 +114,7 @@ def parse_bse_delivery(text: str, day: date, source: str) -> dict[str, int]:
         if any(record[c] is None for c in needed):
             raise LoadError(f"{source} line {line}: line is cut short")
         if record["DATE"] != f"{day:%d%m%Y}":
-            raise LoadError(f"{source} line {line}: date is {record['DATE']}, expected {day:%d%m%Y}")
+            raise WrongDate(f"{source} line {line}: date is {record['DATE']}, expected {day:%d%m%Y}")
         qty = _convert(record["DELIVERY QTY"], int, source, line, "DELIVERY QTY")
         _add(result, record["SCRIP CODE"].strip(), qty, source, line)
     if not result:

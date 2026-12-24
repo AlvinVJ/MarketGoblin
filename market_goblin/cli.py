@@ -1,12 +1,30 @@
 import argparse
 import sys
-from datetime import date
+from contextlib import closing
+from datetime import date, timedelta
 from pathlib import Path
 
-from . import db
+from . import db, history
 from .config import load_settings
 from .errors import LoadError
 from .loader import load_day
+
+
+def _add_range(command) -> None:
+    command.add_argument("start", type=date.fromisoformat, nargs="?",
+                         help="YYYY-MM-DD (default: history_start in settings.toml)")
+    command.add_argument("end", type=date.fromisoformat, nargs="?",
+                         help="YYYY-MM-DD (default: yesterday)")
+
+
+def _load(settings: dict, args) -> int:
+    folder = args.folder or settings["raw_folder"] / args.day.isoformat()
+    with closing(db.connect(settings["database"])) as con:
+        for s in load_day(con, folder.expanduser(), args.day):
+            print(f"{s['exchange']}: {s['price_rows']} price rows, "
+                  f"{s['delivery_rows']} delivery rows, "
+                  f"{s['unmatched_delivery']} delivery rows without a price row")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,30 +34,30 @@ def main(argv: list[str] | None = None) -> int:
     load.add_argument("day", type=date.fromisoformat, help="YYYY-MM-DD")
     load.add_argument("--from", dest="folder", type=Path,
                       help="folder holding the downloads (default: data/raw/YYYY-MM-DD)")
-    commands.add_parser("status", help="show what is loaded")
+    fill = commands.add_parser("history", help="download and load a range of dates")
+    _add_range(fill)
+    fill.add_argument("--retry", action="store_true",
+                      help="also ask again for dates marked as having no data")
+    status = commands.add_parser("status", help="show what is loaded and what is missing")
+    _add_range(status)
+    status.add_argument("--all", action="store_true", help="list every date")
     args = parser.parse_args(argv)
 
     settings = load_settings()
-    con = db.connect(settings["database"])
     try:
         if args.command == "load":
-            folder = args.folder or settings["raw_folder"] / args.day.isoformat()
-            for s in load_day(con, folder.expanduser(), args.day):
-                print(f"{s['exchange']}: {s['price_rows']} price rows, "
-                      f"{s['delivery_rows']} delivery rows, "
-                      f"{s['unmatched_delivery']} delivery rows without a price row")
-        else:
-            rows = con.execute(
-                "SELECT trade_date, exchange, COUNT(*), COUNT(delivery_qty) FROM daily_prices "
-                "GROUP BY trade_date, exchange ORDER BY trade_date, exchange"
-            ).fetchall()
-            if not rows:
-                print("Nothing loaded yet.")
-            for day, exchange, total, delivered in rows:
-                print(f"{day}  {exchange}  {total} rows, {delivered} with delivery")
+            return _load(settings, args)
+        start = args.start or settings["history_start"]
+        end = args.end or date.today() - timedelta(days=1)
+        if start > end:
+            parser.error(f"start {start} is after end {end}")
+        if args.command == "history":
+            return 0 if history.run(settings, start, end, args.retry) else 1
+        history.show_status(settings, start, end, args.all)
     except LoadError as error:
-        print(f"Load failed: {error}", file=sys.stderr)
+        print(f"Failed: {error}", file=sys.stderr)
         return 1
-    finally:
-        con.close()
+    except KeyboardInterrupt:
+        print("\nStopped. Run the same command to carry on.", file=sys.stderr)
+        return 130
     return 0

@@ -8,23 +8,32 @@ from .errors import LoadError
 from .files import find_files
 
 
+def parse_file(kind: str, text: str, day: date, where: str):
+    """Read one of the four files, checking its layout and date."""
+    if kind == "nse_delivery":
+        return parsers.parse_nse_delivery(text, day, where)
+    if kind == "bse_delivery":
+        return parsers.parse_bse_delivery(text, day, where)
+    return parsers.parse_bhavcopy(text, kind[:3].upper(), day, where)
+
+
 def read_day(folder: Path, day: date) -> tuple[list[dict], list[dict]]:
     """Return (price rows with delivery attached, one summary per exchange)."""
     files = find_files(folder, day)
 
-    def parse(kind, function, *args):
+    def parse(kind):
         where, text = files[kind]
-        return function(text, *args, day, where)
+        return parse_file(kind, text, day, where)
 
     exchanges = {
         "NSE": (
-            parse("nse_prices", parsers.parse_bhavcopy, "NSE"),
-            parse("nse_delivery", parsers.parse_nse_delivery),
+            parse("nse_prices"),
+            parse("nse_delivery"),
             lambda row: (row["symbol"], row["series"]),
         ),
         "BSE": (
-            parse("bse_prices", parsers.parse_bhavcopy, "BSE"),
-            parse("bse_delivery", parsers.parse_bse_delivery),
+            parse("bse_prices"),
+            parse("bse_delivery"),
             lambda row: row["code"],
         ),
     }
@@ -55,6 +64,7 @@ def load_day(con, folder: Path, day: date) -> list[dict]:
     con.execute("BEGIN TRANSACTION")
     try:
         con.execute("DELETE FROM daily_prices WHERE trade_date = ?", [day])
+        con.execute("DELETE FROM no_data WHERE trade_date = ?", [day])
         db.insert_prices(con, rows)
         for s in summaries:
             con.execute(

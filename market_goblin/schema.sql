@@ -38,3 +38,9 @@ CREATE TABLE IF NOT EXISTS load_log (
     delivery_rows      INTEGER NOT NULL,
     unmatched_delivery INTEGER NOT NULL
 );
+
+-- Dates for which neither exchange had prices, so they are not asked for again.
+CREATE TABLE IF NOT EXISTS no_data (
+    trade_date DATE NOT NULL,
+    checked_on DATE NOT NULL
+);
