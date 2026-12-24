@@ -1,7 +1,9 @@
 # market-goblin
 
 Loads NSE and BSE daily price and delivery files into a DuckDB database
-and writes daily reports from it. How it was built is in [docs/PLAN.md](docs/PLAN.md).
+and writes daily reports from it.
+How it works and how to change it is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+How it was built is in [docs/PLAN.md](docs/PLAN.md).
 Data oddities and the choices behind the code are in [docs/QUIRKS.md](docs/QUIRKS.md).
 Ideas not built yet are in [docs/TO-DO.md](docs/TO-DO.md).
 The old app's formulas, kept as the baseline, are in [docs/FORMULAS.md](docs/FORMULAS.md).
