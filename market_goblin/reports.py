@@ -8,6 +8,9 @@ from . import formulas, metrics
 from .errors import LoadError
 from .prepare import check_current
 
+# File names follow the old app: REPORT_2026-12-23_NSE_BSE_COMMON.csv
+SUFFIXES = {"common": "NSE_BSE_COMMON", "nse_only": "NSE_ONLY", "bse_only": "BSE_ONLY"}
+
 
 def _check_ready(con, settings: dict) -> None:
     """The stored figures must match the loaded prices and the current formulas."""
@@ -61,7 +64,8 @@ def run(con, name: str, day: date | None, folder: Path,
                for report in chosen for group in settings["reports"][report]["groups"]]
     paths = []
     for report, group, headings, rows in results:
-        path = folder / day.isoformat() / f"{report}_{group}.csv"
+        start = settings["reports"][report].get("file", report)
+        path = folder / day.isoformat() / f"{start}_{day}_{SUFFIXES[group]}.csv"
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(path.name + ".part")
         with part.open("w", newline="", encoding="utf-8-sig") as handle:

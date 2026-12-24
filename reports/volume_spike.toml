@@ -1,5 +1,6 @@
 # R2. The average trade over two days is at least twice its normal size, and the price is up.
 title = "Volume Spike"
+file = "VolumeSpike"
 groups = ["common"]
 rule = """(tw + tw_prev1) / 2 >= 2 * tw_3m and gain > 0
     and tw_prev2 is not null"""

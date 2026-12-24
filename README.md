@@ -74,7 +74,8 @@ Use `--from <folder>` to load from somewhere else. Loading a date again replaces
 | `tradeworth` | Delivery turnover and trade worth rising, price up 5 to 10%; top 5 |
 | `shrink_volume` | Turnover suddenly low in a stock with frequent delivery spikes |
 
-Writes a CSV for each group of stocks to `data/reports/<date>/`. Without a date it uses the
+Writes a CSV for each group of stocks to `data/reports/<date>/`, named as in the old app, such as
+`REPORT_2026-12-23_NSE_BSE_COMMON.csv`. Without a date it uses the
 newest day. Running it again replaces the file.
 
 ### Add a report
@@ -82,6 +83,7 @@ newest day. Running it again replaces the file.
 Add one file to `reports/`, for example `reports/big_gain.toml`:
 
     title = "Big gain"
+    file = "BigGain"                       # start of the file name; optional
     groups = ["common", "bse_only"]        # also nse_only
     rule = "gain > 10 and tov > 5"
     order = "gain desc"                    # optional

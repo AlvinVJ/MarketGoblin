@@ -1,6 +1,7 @@
 # R1. Every stock, with all its measures. Columns match the old app's report.
 # "Traders" in the headings means trades: the exchanges do not publish a count of people.
 title = "Main"
+file = "REPORT"
 groups = ["common", "nse_only", "bse_only"]
 list_all = true    # show every stock, including those the other reports skip
 rule = "true"

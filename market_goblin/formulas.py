@@ -35,7 +35,7 @@ def report_names(folder: Path = REPORTS) -> list[str]:
 
 def _read_report(name: str, folder: Path) -> dict:
     report = _read(name, folder)
-    known = {"title", "groups", "rule", "order", "top", "columns", "list_all"}
+    known = {"title", "file", "groups", "rule", "order", "top", "columns", "list_all"}
     missing = {"title", "groups", "rule", "columns"} - set(report)
     if missing or set(report) - known:
         problem = (f"needs {', '.join(sorted(missing))}" if missing else

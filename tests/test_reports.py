@@ -1,6 +1,7 @@
 """The report runner: reports are files, and need no Python changes."""
 
 import csv
+import re
 
 import pytest
 from test_metrics import Market, day, isin
@@ -41,11 +42,12 @@ def market(tmp_path):
 
 def run(market, name, on=None):
     paths = reports.run(market.con, name, on, market.folder / "out", market.reports)
-    return {p.name: list(csv.DictReader(p.open(encoding="utf-8-sig"))) for p in paths}
+    return {re.sub(r"_\d{4}-\d\d-\d\d_", "_", p.name): list(csv.DictReader(p.open(encoding="utf-8-sig")))
+            for p in paths}
 
 
 def test_volume_spike(market):
-    rows = run(market, "volume_spike")["volume_spike_common.csv"]
+    rows = run(market, "volume_spike")["VolumeSpike_NSE_BSE_COMMON.csv"]
     assert [r["Symbol"] for r in rows] == ["BIG"]
     # Trade size: 18 days at 11,000 rupees, then 2 at 55,000.
     assert rows[0]["Rupees per trade, 2-day avg"] == "55000.0"
@@ -54,9 +56,9 @@ def test_volume_spike(market):
 
 
 def test_quiet_day_writes_headings_only(market):
-    assert run(market, "volume_spike", day(10)) == {"volume_spike_common.csv": []}
-    text = (market.folder / "out" / day(10).isoformat() / "volume_spike_common.csv").read_text(
-        encoding="utf-8-sig")
+    assert run(market, "volume_spike", day(10)) == {"VolumeSpike_NSE_BSE_COMMON.csv": []}
+    text = (market.folder / "out" / "2026-06-11" / "VolumeSpike_2026-06-11_NSE_BSE_COMMON.csv"
+            ).read_text(encoding="utf-8-sig")
     assert text.startswith("Date,ISIN,Symbol")
 
 
@@ -66,8 +68,8 @@ def test_new_report_is_just_a_file(market):
         run(market, "cheap")
     metrics.fill(market.con, market.reports)
     out = run(market, "all")
-    assert set(out) == {"cheap_common.csv", "cheap_nse_only.csv", "volume_spike_common.csv"}
-    assert out["cheap_common.csv"] == [{"Symbol": "FALLS", "Fall": "3.0"}]
+    assert set(out) == {"cheap_NSE_BSE_COMMON.csv", "cheap_NSE_ONLY.csv", "VolumeSpike_NSE_BSE_COMMON.csv"}
+    assert out["cheap_NSE_BSE_COMMON.csv"] == [{"Symbol": "FALLS", "Fall": "3.0"}]
 
 
 def test_running_twice_gives_the_same_file(market):
@@ -154,19 +156,19 @@ def shipped(tmp_path):
 
 def test_shipped_reports_pick_the_right_stocks(shipped):
     out = run(shipped, "all")
-    assert [r["Nse Symbol"] for r in out["tradeworth_common.csv"]] == ["RISER"]
-    assert out["tradeworth_common.csv"][0]["Price change %, 4 days"] == "8.0"
-    assert out["tradeworth_bse_only.csv"] == []
-    assert [r["Nse Symbol"] for r in out["shrink_volume_common.csv"]] == ["DRY"]
+    assert [r["Nse Symbol"] for r in out["TradeWorthMovement_NSE_BSE_COMMON.csv"]] == ["RISER"]
+    assert out["TradeWorthMovement_NSE_BSE_COMMON.csv"][0]["Price change %, 4 days"] == "8.0"
+    assert out["TradeWorthMovement_BSE_ONLY.csv"] == []
+    assert [r["Nse Symbol"] for r in out["Shrink_volume_NSE_BSE_COMMON.csv"]] == ["DRY"]
 
 
 def test_main_keeps_the_old_columns_and_lists_everything(shipped):
     out = run(shipped, "main")
-    common = out["main_common.csv"]
+    common = out["REPORT_NSE_BSE_COMMON.csv"]
     assert list(common[0])[:len(OLD_MAIN)] == OLD_MAIN
     assert [r["Nse Symbol"] for r in common] == ["DRY", "RISER"]
     assert common[0]["BSE code"] == "500002"
-    moved, = out["main_nse_only.csv"]
+    moved, = out["REPORT_NSE_ONLY.csv"]
     assert (moved["Nse Symbol"], moved["BSE code"], moved["PERCENT SPIKE"]) == ("MOVED", "", "")
     assert (moved["1Day D%"], moved["Restricted"], moved["Series changed recently"]) == (
         "100.0", "yes", "yes")
@@ -178,7 +180,7 @@ def test_a_later_split_does_not_change_the_published_figures(shipped):
     columns = ("Close", "Total Vol", "Qty/Trader", "AVG PRICE", "13 M AVG VOL", "1Day TW")
 
     def figures():
-        row = run(shipped, "main", day(50))["main_common.csv"][1]
+        row = run(shipped, "main", day(50))["REPORT_NSE_BSE_COMMON.csv"][1]
         return [row[c] for c in columns]
 
     before = figures()

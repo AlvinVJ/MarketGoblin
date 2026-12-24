@@ -1,6 +1,7 @@
 # R3. Delivery turnover and trade worth both rising: 5 days above 1 month above 3 months.
 # The price is up 5 to 10% on the close 4 trading days earlier.
 title = "TradeWorth Movement"
+file = "TradeWorthMovement"
 groups = ["common", "bse_only"]
 rule = """dt_5d > dt_1m and dt_1m > dt_3m and tw_5d > tw_1m and tw_1m > tw_3m
     and close > 1.05 * close_prev4 and close < 1.10 * close_prev4"""
