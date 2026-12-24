@@ -27,6 +27,8 @@ One command does all of it:
 
     python -m market_goblin daily
 
+People who do not use a terminal can double-click a starter and press **Update now** instead.
+
 Three ideas explain most of the design:
 
 - **Keep the raw data as published.** `daily_prices` holds what the exchanges said, uncorrected.
@@ -47,6 +49,7 @@ Three ideas explain most of the design:
 | `docs/` | Documents | Yes |
 | `settings.toml` | Paths, first date, pause between downloads, backups | Yes |
 | `price_corrections.toml` | Splits and similar that you enter by hand | Yes |
+| `start.sh`, `Start market-goblin.bat` | Double-click starters. They set up `.venv` if needed, then open the page | Yes |
 | `setup.sh`, `setup.ps1` | Create `.venv`, install packages, run the tests | Yes |
 | `data/` | Database, downloads, reports, logs, backups (1.4 GB) | No |
 | `main15.py` | The old app, for reference | No |
@@ -121,6 +124,8 @@ All are in `market_goblin/`.
 | --- | --- |
 | `cli.py` | Reads the command you type and calls the right module |
 | `daily.py` | Runs the five steps, prints the summary, writes the log |
+| `gui.py` | The small web server behind the page, and the jobs its buttons start |
+| `gui.html` | The page itself: layout, styling and script in one file |
 | `config.py` | Reads `settings.toml` |
 | `errors.py` | `LoadError`: a problem with a clear message, shown as `Failed: ...` |
 
@@ -190,6 +195,7 @@ Activate the environment first: `source .venv/bin/activate.fish`. Dates are alwa
 
 | Command | Use it to |
 | --- | --- |
+| `gui` | Open the page with buttons |
 | `daily` | Do everything, each evening |
 | `report` | Write reports for any loaded day |
 | `show` | See one stock's figures |
@@ -201,6 +207,25 @@ Activate the environment first: `source .venv/bin/activate.fish`. Dates are alwa
 | `prepare` | Work out the figures again |
 
 Add `-h` after any command for its options.
+
+### `gui`: the page with buttons
+
+    python -m market_goblin gui
+
+The starters run this for you. Each button starts the same command you would type:
+
+| On the page | Runs |
+| --- | --- |
+| Update now | `daily` |
+| Make reports | `report all <day>`, and `prepare` first if it is needed |
+| Look up a stock | `show <symbol> <day>` |
+
+- One job runs at a time. **Stop** is safe: a day is loaded completely or not at all.
+- **View** shows a report on the page. Click a heading to sort. It shows up to 500 rows at once, and
+  search covers all of them.
+- A new file in `reports/` appears on the page by itself.
+- The server listens only on this computer, at port 8756. Each request needs a key that only the
+  page has, so other websites cannot use it.
 
 ### `daily`: the evening run
 
@@ -579,7 +604,7 @@ Built-in protection:
     python -m pytest
     python -m pytest tests/test_reports.py
 
-There are 90. They use small made-up files and a temporary database, so they need no internet and
+There are 100. They use small made-up files and a temporary database, so they need no internet and
 never touch your data.
 
 | File | Checks |
@@ -593,6 +618,7 @@ never touch your data.
 | `test_compare.py` | Experiments and periods |
 | `test_reports.py` | Report rules, columns and files |
 | `test_daily.py` | The five steps, logs and backups |
+| `test_gui.py` | The page: running, stopping, opening reports, and who may use it |
 
 `sample.py` makes the test files. Run the tests before each commit.
 

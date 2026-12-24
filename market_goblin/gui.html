@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>market-goblin</title>
+<link rel="icon" href="/icon.svg">
+<style>
+:root { --bg:#f2f4ef; --card:#fff; --ink:#1b231e; --soft:#5b675f; --line:#d9dfd7; --go:#1f6b4a; --go-ink:#fff;
+  --good:#1f6b4a; --warn:#8a5a00; --bad:#a8321f; --tint:#e8efe6; color-scheme:light dark; }
+@media (prefers-color-scheme:dark) { :root { --bg:#141916; --card:#1d2420; --ink:#e6ebe4; --soft:#9daa9f;
+  --line:#333d36; --go:#7cc79f; --go-ink:#10251a; --good:#7cc79f; --warn:#e0b05a; --bad:#f09480; --tint:#26302a; } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,"Segoe UI",sans-serif }
+main { max-width:1080px; margin:0 auto; padding:24px 20px 60px; display:grid; gap:18px }
+header { display:flex; align-items:center; gap:12px }
+header img { width:34px } h1 { font-size:21px; margin:0; flex:1 } h2 { font-size:18px; margin:0 }
+section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; min-width:0 }
+.row { display:flex; flex-wrap:wrap; align-items:center; gap:12px } .grow { flex:1; min-width:200px }
+p { margin:4px 0 0; color:var(--soft) }
+button,input,select { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; background:var(--card); padding:8px 14px }
+button { cursor:pointer } button:hover:not(:disabled) { background:var(--tint) } button:disabled { opacity:.5; cursor:default }
+button.go { background:var(--go); color:var(--go-ink); border-color:var(--go); font-weight:600; font-size:18px; padding:12px 26px }
+button.go:hover:not(:disabled) { background:var(--go); filter:brightness(1.1) }
+:focus-visible { outline:3px solid var(--go); outline-offset:2px }
+#steps { list-style:none; margin:16px 0 0; padding:0 } #steps li { display:flex; gap:12px; padding:7px 0; border-top:1px solid var(--line) }
+#steps b { flex:0 0 5.5em; font-weight:600 } #steps small { color:var(--soft); display:block; font-size:14px; overflow-wrap:anywhere }
+.ok { color:var(--good) } .CHECK { color:var(--warn) } .FAILED { color:var(--bad) } .wait { color:var(--soft); font-weight:400 }
+details { margin-top:14px } summary { cursor:pointer; color:var(--soft) }
+pre { margin:10px 0 0; padding:12px; background:var(--tint); border-radius:8px; overflow:auto; max-height:320px; font:13px/1.5 ui-monospace,Consolas,monospace }
+.scroll { overflow:auto } table { border-collapse:collapse; width:100% } th,td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); white-space:nowrap }
+#files { margin-top:14px } #files td:last-child { text-align:right } #files button { padding:5px 11px; margin-left:6px }
+.n { text-align:right !important; font-variant-numeric:tabular-nums }
+dialog { width:min(96vw,1500px); height:92vh; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); padding:18px }
+dialog::backdrop { background:#0008 } dialog[open] { display:flex; flex-direction:column; gap:12px }
+dialog .scroll { flex:1; border:1px solid var(--line); border-radius:8px } #grid { font-size:14px }
+#grid th { position:sticky; top:0; background:var(--tint); border:0; padding:0 } #grid th button { border:0; background:none; font-weight:600; padding:8px 10px; width:100%; text-align:inherit; border-radius:0 }
+#grid td { padding:5px 10px }
+#grid .name { position:sticky; left:0; background:var(--card); font-weight:600 } #grid th.name { background:var(--tint); z-index:1 }
+#stock { max-height:none }
+#picker { position:relative } #pick::after { content:" ▾"; color:var(--soft) }
+#calendar { position:absolute; z-index:5; top:calc(100% + 6px); left:0; width:308px; padding:12px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 28px #0003 }
+#calendar .row { justify-content:space-between; margin-bottom:8px } #calendar .row button { padding:4px 12px }
+#calendar .month { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center } #calendar small { color:var(--soft); padding:4px 0 }
+#calendar .month button { border:0; padding:7px 0; font-variant-numeric:tabular-nums; font-weight:600 } #calendar .month button:disabled { font-weight:400; opacity:.4 }
+#calendar .month button[aria-pressed=true] { background:var(--go); color:var(--go-ink) }
+#calendar p { font-size:13px; margin-top:8px }
+#message { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:10px 18px; border-radius:8px; max-width:90vw }
+[hidden] { display:none !important }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="/icon.svg" alt=""><h1>market-goblin</h1><button id="quit">Quit</button></header>
+
+  <section>
+    <div class="row">
+      <div class="grow"><h2 id="newest">Checking…</h2><p id="hint"></p></div>
+      <button id="stop" hidden>Stop</button>
+      <button id="update" class="go" disabled>Update now</button>
+    </div>
+    <ul id="steps" hidden></ul>
+    <details id="more" hidden><summary>Details</summary><pre id="log"></pre></details>
+  </section>
+
+  <section>
+    <div class="row">
+      <h2 class="grow">Reports</h2>
+      <div id="picker"><input id="day" type="hidden">
+        <button id="pick" aria-haspopup="dialog" aria-expanded="false" disabled>No days yet</button>
+        <div id="calendar" role="dialog" aria-label="Choose a day" hidden></div></div>
+      <button id="folder">Open folder</button>
+      <button id="write">Make reports again</button>
+    </div>
+    <p id="none" hidden></p>
+    <div class="scroll"><table id="files"></table></div>
+  </section>
+
+  <section>
+    <form id="find" class="row">
+      <h2 class="grow">Look up a stock</h2>
+      <input id="symbol" aria-label="Symbol" placeholder="RELIANCE" size="16" autocomplete="off" required>
+      <button>Show</button>
+    </form>
+    <pre id="stock" hidden></pre>
+  </section>
+</main>
+
+<dialog id="viewer" aria-labelledby="title">
+  <div class="row"><h2 id="title" class="grow"></h2><span id="count" class="wait"></span>
+    <input id="filter" type="search" placeholder="Search" aria-label="Search this report"><button id="close">Close</button></div>
+  <div class="scroll" tabindex="0"><table id="grid"></table></div>
+</dialog>
+<div id="message" role="status" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id), TOKEN = "{{token}}", MOST = 500;
+const STEPS = ["Download and load prices", "Download corporate actions", "Work out the figures", "Write the reports", "Back up"];
+let number = -1, lines = [], state = "", days = [], sheet = null, gone = false, timer;
+
+const safe = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nice = d => new Date(d + "T12:00").toLocaleDateString("en-IN", {weekday:"short", day:"numeric", month:"short", year:"numeric"});
+function say(text) { $("message").textContent = text; $("message").hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $("message").hidden = true, 6000); }
+
+async function ask(path, body) {
+  const reply = await fetch(path, {headers: {"X-Token": TOKEN}, ...(body && {method: "POST", body: JSON.stringify(body)})});
+  const result = await reply.json();
+  if (!reply.ok) throw new Error(result.error);
+  return result;
+}
+const act = work => async event => { event?.preventDefault(); try { await work(event); } catch (e) { say(e.message); } };
+
+async function poll() {
+  clearTimeout(timer);
+  if (gone) return;
+  let now;
+  try { now = await ask(`/status?seen=${lines.length}&number=${number}`); }
+  catch (e) {
+    $("newest").textContent = "market-goblin is not running";
+    $("hint").textContent = "Open it again from its icon, then reload this page.";
+    for (const b of document.querySelectorAll("main button")) b.disabled = true;
+    timer = setTimeout(async () => { try { await fetch("/ping"); location.reload(); } catch { poll(); } }, 4000);
+    return;
+  }
+  if (now.number !== number) { lines = []; number = now.number; }
+  lines = lines.slice(0, now.from).concat(now.lines);
+  const finished = state === "running" && now.state !== "running";
+  state = now.state;
+  draw(now);
+  if (days.join() !== now.days.join() || finished) { showDays(now.days); await act(files)(); }
+  timer = setTimeout(poll, state === "running" ? 1000 : 4000);
+}
+
+function draw(now) {
+  const running = state === "running", last = now.days[0];
+  $("newest").textContent = last ? `Latest data: ${nice(last)}` : now.problem ? "The data is in use" : "No data yet";
+  $("hint").textContent = now.problem ? "Another program has it open. Close that and wait a moment."
+    : running ? (now.name === "daily" ? "Updating. You can leave this open and do something else." : "Making the reports.")
+    : !last ? "Update now downloads everything from the start. The first time takes a few hours; you can stop and carry on later."
+    : last === now.today ? "You have today's data."
+    : "Update after about 8:30 pm on a trading day to get that day's data.";
+  $("update").disabled = running || !!now.problem; $("write").disabled = running || !days.length;
+  $("stop").hidden = !running;
+  $("find").querySelector("button").disabled = running;
+  $("more").hidden = !lines.length;
+  const log = $("log"), low = log.scrollTop + log.clientHeight > log.scrollHeight - 30, text = lines.join("\n").trim();
+  if (log.textContent !== text) { log.textContent = text; if (low) log.scrollTop = log.scrollHeight; }
+  drawSteps(now);
+}
+
+function drawSteps(now) {
+  const words = {ok: "Done", CHECK: "Check", FAILED: "Failed"};
+  let items = [];
+  const plain = lines.filter(l => l.trim());
+  if (now.name === "daily") {
+    const at = STEPS.map(s => lines.indexOf(`== ${s} ==`)), current = at.findLastIndex(i => i >= 0);
+    items = STEPS.map((step, i) => {
+      const done = lines.map(l => l.match(/^(ok|CHECK|FAILED)\s+(.*)$/)).find(m => m && m[2].startsWith(step + ": "));
+      if (done) return [done[1], words[done[1]], step, done[2].slice(step.length + 2)];
+      if (at[i] < 0) return ["wait", state === "running" ? "Waiting" : "Not run", step, ""];
+      if (i < current) return ["wait", "Finished", step, ""];
+      return ["wait", state === "running" ? "Working" : "Stopped", step, state === "running" ? plain.at(-1) : ""];
+    });
+  } else if (now.name) {
+    items = [state === "running" ? ["wait", "Working", "Make reports", plain.at(-1) || ""]
+      : state === "ok" ? ["ok", "Done", "Make reports", ""]
+      : state === "stopped" ? ["wait", "Stopped", "Make reports", ""]
+      : ["FAILED", "Failed", "Make reports", plain.at(-1) || ""]];
+  }
+  $("steps").hidden = !items.length;
+  $("steps").innerHTML = items.map(([kind, word, step, note]) =>
+    `<li><b class="${kind}">${word}</b><span>${safe(step)}<small>${safe(note)}</small></span></li>`).join("");
+}
+
+function showDays(list) {
+  const newest = days[0], chosen = $("day").value;
+  days = list;
+  setDay(chosen && newest === days[0] && days.includes(chosen) ? chosen : days[0] || "");
+  $("pick").disabled = !days.length;
+  if (!$("calendar").hidden) drawCalendar();
+  $("write").disabled = state === "running" || !days.length;
+}
+
+function setDay(day) {
+  $("day").value = day;
+  $("pick").textContent = day ? nice(day) : "No days yet";
+}
+
+// The calendar: days with data can be chosen, the rest are grey.
+let month = "";  // the one being shown, as YYYY-MM
+function drawCalendar() {
+  const [year, number] = month.split("-").map(Number), two = n => String(n).padStart(2, "0");
+  const blanks = (new Date(year, number - 1, 1).getDay() + 6) % 7, length = new Date(year, number, 0).getDate();
+  const title = new Date(year, number - 1, 1).toLocaleDateString("en-IN", {month: "long", year: "numeric"});
+  let cells = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map(d => `<small>${d}</small>`).join("") + "<span></span>".repeat(blanks);
+  for (let n = 1; n <= length; n++) {
+    const day = `${month}-${two(n)}`;
+    cells += `<button data-day="${day}" aria-label="${nice(day)}" aria-pressed="${day === $("day").value}"${days.includes(day) ? "" : " disabled"}>${n}</button>`;
+  }
+  $("calendar").innerHTML = `<div class="row"><button data-move="-1" aria-label="Earlier month"${month <= days.at(-1).slice(0, 7) ? " disabled" : ""}>‹</button>
+    <strong aria-live="polite">${title}</strong><button data-move="1" aria-label="Later month"${month >= days[0].slice(0, 7) ? " disabled" : ""}>›</button></div>
+    <div class="month">${cells}</div><p>Grey days have no data.</p>`;
+}
+function openCalendar(open) {
+  if (open) { month = $("day").value.slice(0, 7); drawCalendar(); }
+  $("calendar").hidden = !open;
+  $("pick").setAttribute("aria-expanded", open);
+  if (open) $("calendar").querySelector("[aria-pressed=true]")?.focus();
+}
+
+async function files() {
+  const day = $("day").value, list = day ? await ask(`/files?day=${day}`) : [];
+  if (day !== $("day").value) return;
+  $("write").textContent = list.length ? "Make reports again" : "Make reports";
+  $("folder").disabled = !list.length;
+  $("none").hidden = !!list.length;
+  $("none").textContent = day ? "No reports for this day yet. Press Make reports." : "Reports appear here after the first update.";
+  $("files").innerHTML = list.map(f => `<tr><td>${safe(f.title)}</td><td>${safe(f.group)}</td><td class="n">${f.stocks.toLocaleString("en-IN")} stocks</td>
+    <td><button data-view="${safe(f.file)}" data-title="${safe(f.title)}, ${safe(f.group)}, ${nice(day)}">View</button><button data-open="${safe(f.file)}">Open in spreadsheet</button></td></tr>`).join("");
+}
+
+const value = t => t === "" ? null : isNaN(t) ? t : Number(t);
+function drawSheet() {
+  const {headings, rows, by, up} = sheet, look = $("filter").value.trim().toLowerCase();
+  let some = look ? rows.filter(r => r.some(c => c.toLowerCase().includes(look))) : rows.slice();
+  if (by !== null) some.sort((a, b) => {
+    const x = value(a[by]), y = value(b[by]);
+    if (x === null || y === null) return (x === null) - (y === null);  // blanks always last
+    return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * (up ? 1 : -1);
+  });
+  $("count").textContent = some.length > MOST ? `First ${MOST} of ${some.length.toLocaleString("en-IN")}` : `${some.length} stocks`;
+  const right = headings.map((_, i) => rows.length && rows.every(r => r[i] === "" || !isNaN(r[i])) ? ' class="n"' : "");
+  // Keep the stock's name in sight when scrolling sideways.
+  const name = ["Symbol", "Nse Symbol", "Bsc Name"].map(h => headings.indexOf(h)).find(i => i >= 0 && rows.some(r => r[i]));
+  if (name !== undefined) right[name] = ' class="name"';
+  $("grid").innerHTML = "<thead><tr>" + headings.map((h, i) =>
+      `<th${right[i]}><button data-by="${i}">${safe(h)}${by === i ? (up ? " ▲" : " ▼") : ""}</button></th>`).join("") + "</tr></thead><tbody>" +
+    some.slice(0, MOST).map(r => "<tr>" + r.map((c, i) => `<td${right[i]}>${safe(c)}</td>`).join("") + "</tr>").join("") + "</tbody>";
+}
+
+$("update").onclick = act(async () => { await ask("/daily", {}); await poll(); });
+$("write").onclick = act(async () => { await ask("/report", {day: $("day").value}); await poll(); });
+$("stop").onclick = act(async () => { await ask("/stop", {}); await poll(); });
+$("folder").onclick = act(() => ask("/open", {day: $("day").value}));
+$("pick").onclick = () => openCalendar($("calendar").hidden);
+$("calendar").onclick = act(async ({target}) => {
+  if (target.dataset.move) {
+    const [year, number] = month.split("-").map(Number), to = new Date(year, number - 1 + Number(target.dataset.move), 1);
+    month = `${to.getFullYear()}-${String(to.getMonth() + 1).padStart(2, "0")}`;
+    drawCalendar();
+    const again = $("calendar").querySelector(`[data-move="${target.dataset.move}"]`);
+    (again.disabled ? $("calendar").querySelector("[data-move]:enabled") : again)?.focus();
+  }
+  if (target.dataset.day) { setDay(target.dataset.day); openCalendar(false); $("pick").focus(); await files(); }
+});
+document.addEventListener("pointerdown", ({target}) => { if (!$("picker")?.contains(target)) $("calendar") && openCalendar(false); });
+document.addEventListener("keydown", ({key}) => {
+  if (key === "Escape" && $("calendar") && !$("calendar").hidden) { openCalendar(false); $("pick").focus(); }
+});
+$("files").onclick = act(async ({target}) => {
+  const day = $("day").value;
+  if (target.dataset.open) await ask("/open", {day, file: target.dataset.open});
+  if (target.dataset.view) {
+    sheet = {...await ask(`/table?day=${day}&file=${encodeURIComponent(target.dataset.view)}`), by: null, up: false};
+    $("title").textContent = target.dataset.title; $("filter").value = "";
+    drawSheet(); $("viewer").showModal();
+  }
+});
+$("grid").onclick = ({target}) => {
+  if (!target.dataset.by) return;
+  const by = Number(target.dataset.by);
+  sheet.up = sheet.by === by ? !sheet.up : false; sheet.by = by; drawSheet();
+};
+$("filter").oninput = drawSheet;
+$("close").onclick = () => $("viewer").close();
+$("find").onsubmit = act(async () => {
+  $("stock").textContent = "Looking…"; $("stock").hidden = false;
+  try { $("stock").textContent = (await ask("/show", {symbol: $("symbol").value, day: $("day").value})).text.trim(); }
+  catch (e) { $("stock").hidden = true; throw e; }
+});
+$("quit").onclick = act(async () => {
+  if (state === "running" && !confirm("Something is still running. Stop it and quit?")) return;
+  await ask("/quit", {}); gone = true;
+  document.querySelector("main").innerHTML = "<section><h2>market-goblin has stopped</h2><p>You can close this tab.</p></section>";
+});
+poll();
+</script>
+</body>
+</html>

@@ -36,6 +36,8 @@ def fill(con, reports=formulas.REPORTS) -> int:
                        f'else round("{n}", 6) end as "{n}"'
                        for n, kind in names if kind == "DOUBLE" and n not in helpers)
     # Free the old table's space first, so the file does not keep growing.
+    # Without its formulas, a table left half made by a stop is known to be out of date.
+    con.execute("drop table if exists metrics_formulas")
     con.execute("drop table if exists daily_metrics")
     con.execute("checkpoint")
     con.execute(f"""create table daily_metrics as

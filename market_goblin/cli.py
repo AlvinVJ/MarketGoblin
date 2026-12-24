@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import actions, compare, daily, db, history, metrics, prepare, reports
+from . import actions, compare, daily, db, gui, history, metrics, prepare, reports
 from .config import load_settings
 from .errors import LoadError
 from .loader import load_day
@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m market_goblin")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("daily", help="after the market closes: do everything")
+    commands.add_parser("gui", help="open the page with buttons, in the browser")
     load = commands.add_parser("load", help="load one day's four files")
     load.add_argument("day", type=date.fromisoformat, help="YYYY-MM-DD")
     load.add_argument("--from", dest="folder", type=Path,
@@ -73,6 +74,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "load":
             return _load(settings, args)
+        if args.command == "gui":
+            gui.run(settings)
+            return 0
         if args.command == "daily":
             return 0 if daily.run(settings) else 1
         if args.command == "prepare":

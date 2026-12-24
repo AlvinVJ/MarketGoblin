@@ -8,6 +8,33 @@ Data oddities and the choices behind the code are in [docs/QUIRKS.md](docs/QUIRK
 Ideas not built yet are in [docs/TO-DO.md](docs/TO-DO.md).
 The old app's formulas, kept as the baseline, are in [docs/FORMULAS.md](docs/FORMULAS.md).
 
+## The easy way: double-click
+
+| Computer | Open it with |
+| --- | --- |
+| Windows | Double-click `Start market-goblin.bat` |
+| Linux | Run `./start.sh` once. After that it is in the applications menu |
+| macOS | Run `./start.sh` in a terminal |
+
+It opens a page in your browser with an **Update now** button, the reports for each day, and a stock
+lookup. The first time, it sets itself up, which takes about a minute and needs the internet.
+
+- Python 3.11 or newer must be installed. On Windows, the starter opens the download page if it is
+  not.
+- Windows may warn about a file from the internet. Choose **More info**, then **Run anyway**.
+- Closing the tab does not stop an update. Press **Quit** when you are done. If you forget, it stops
+  by itself about 30 minutes after the page is closed.
+- Only this computer can open the page.
+
+### Give it to someone else
+
+Send them a zip of this folder **without** `.venv/`, `data/raw/`, `data/backups/`, `main15.py` and
+`me.txt`. Keep `data/market_goblin.duckdb` and `data/corporate_actions/`, or their first update has
+to download everything from the start, which takes a few hours. Quit the program before making the
+zip. Each person then has their own copy and updates it themselves.
+
+The rest of this page is for using it from a terminal.
+
 ## Set up
 
 Needs Python 3.11 or newer and an internet connection for the packages.
