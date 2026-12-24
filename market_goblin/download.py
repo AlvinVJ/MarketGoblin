@@ -44,11 +44,11 @@ def sources(day: date) -> dict[str, str]:
     }
 
 
-def fetch(url: str, sleep=time.sleep) -> bytes:
+def fetch(url: str, sleep=time.sleep, headers: dict | None = None) -> bytes:
     """Return the file. Retry trouble; a 404 means there is no such file."""
     for wait in (*RETRY_WAITS, None):
         try:
-            request = urllib.request.Request(url, headers=HEADERS)
+            request = urllib.request.Request(url, headers=HEADERS | (headers or {}))
             with urllib.request.urlopen(request, timeout=60) as response:
                 return response.read()
         except urllib.error.HTTPError as error:

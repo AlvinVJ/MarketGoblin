@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import db, history
+from . import actions, compare, db, history, prepare
 from .config import load_settings
 from .errors import LoadError
 from .loader import load_day
@@ -17,6 +17,15 @@ def _add_range(command) -> None:
                          help="YYYY-MM-DD (default: yesterday)")
 
 
+def _prepare(settings: dict) -> None:
+    with closing(db.connect(settings["database"])) as con:
+        prepare.run(con, _actions_folder(settings))
+
+
+def _actions_folder(settings: dict) -> Path:
+    return settings["database"].parent / "corporate_actions"
+
+
 def _load(settings: dict, args) -> int:
     folder = args.folder or settings["raw_folder"] / args.day.isoformat()
     with closing(db.connect(settings["database"])) as con:
@@ -24,6 +33,7 @@ def _load(settings: dict, args) -> int:
             print(f"{s['exchange']}: {s['price_rows']} price rows, "
                   f"{s['delivery_rows']} delivery rows, "
                   f"{s['unmatched_delivery']} delivery rows without a price row")
+    _prepare(settings)
     return 0
 
 
@@ -38,6 +48,12 @@ def main(argv: list[str] | None = None) -> int:
     _add_range(fill)
     fill.add_argument("--retry", action="store_true",
                       help="also ask again for dates marked as having no data")
+    _add_range(commands.add_parser("actions", help="download corporate actions"))
+    commands.add_parser("prepare", help="join ISINs and work out price corrections again")
+    trial = commands.add_parser("compare", help="compare an experiment with the baseline")
+    trial.add_argument("name", help="a file in experiments/, without .toml")
+    trial.add_argument("--day", type=date.fromisoformat, help="last day (default: newest)")
+    trial.add_argument("--days", type=int, default=20, help="trading days to cover")
     status = commands.add_parser("status", help="show what is loaded and what is missing")
     _add_range(status)
     status.add_argument("--all", action="store_true", help="list every date")
@@ -47,12 +63,31 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "load":
             return _load(settings, args)
+        if args.command == "prepare":
+            _prepare(settings)
+            return 0
+        if args.command == "compare":
+            if args.days < 1:
+                parser.error("--days must be at least 1")
+            with closing(db.connect(settings["database"])) as con:
+                compare.run(con, args.name, args.day, args.days)
+            return 0
         start = args.start or settings["history_start"]
+        if args.command == "actions":
+            end = args.end or date.today()
+            days = [d for d in sorted(history.loaded_days(settings["database"]))
+                    if start <= d <= end]
+            good = actions.run(_actions_folder(settings), start, end, days,
+                               settings["pause_seconds"])
+            _prepare(settings)
+            return 0 if good else 1
         end = args.end or date.today() - timedelta(days=1)
         if start > end:
             parser.error(f"start {start} is after end {end}")
         if args.command == "history":
-            return 0 if history.run(settings, start, end, args.retry) else 1
+            good = history.run(settings, start, end, args.retry)
+            _prepare(settings)
+            return 0 if good else 1
         history.show_status(settings, start, end, args.all)
     except LoadError as error:
         print(f"Failed: {error}", file=sys.stderr)

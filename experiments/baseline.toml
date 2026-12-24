@@ -1,0 +1,94 @@
+# The old app's formulas and rules, as described in docs/FORMULAS.md.
+# Do not change this file: experiments are compared with it.
+#
+# Every value is a piece of DuckDB SQL. Names you can use:
+#   volume, turnover, trades, delivery, close, prev_close, close_both
+#   <measure>_<period>   a period average, such as dt_3m or tw_1w
+#   <name>_prev<n>       the value n trading days earlier, such as close_prev4
+
+[data]
+history = "isin"         # "isin": a new ISIN is a new stock. "stock": joined by `prepare`
+prices = "published"     # or "adjusted" for splits and bonuses
+nse_series = ["EQ"]
+bse_groups = ["A", "B", "X", "XT", "MS", "P", "T", "TS", "Z", "ZP"]
+
+# "<n> days|months" are calendar periods; "<n> sessions" are trading days.
+# They end on the report date. Add "before today" to leave that date out, and
+# "including first day" to keep the day exactly n months or days back.
+[periods]
+5d = "5 sessions"
+1w = "7 days"
+1m = "1 months"
+3m = "3 months"
+13m = "13 months"
+50d = "50 days"
+10s = "10 sessions"
+20s = "20 sessions"
+1m_before = "1 months before today"
+spikes = "3 months including first day before today"
+shrinks = "19 sessions before today"
+
+[daily]
+dt = "delivery * turnover / volume / 1e7"          # D2
+dpct = "delivery / volume * 100"                   # D3
+tw = "turnover / trades"                           # D4
+tov = "turnover / 1e7"                             # D5
+qty = "volume / trades"                            # D6
+gain = "(close - prev_close) * 100 / prev_close"   # D7
+
+# How each measure is averaged over a period (A1).
+[averages]
+dt = "avg(dt)"
+dpct = "avg(dpct)"
+tw = "avg(tw)"
+tov = "avg(tov)"
+qty = "avg(qty)"
+trades = "avg(trades)"
+close = "avg(close)"
+close_both = "avg(close_both)"
+
+[columns]
+avg_volume = "tov_13m / close * 1e7"                               # M1
+spike = "trunc(dpct / dpct_13m, 2)"                                # M2
+vinod_3m = "trunc((dt * tw) / (dt_3m * tw_3m), 2)"                 # M3
+vinod_13m = "trunc((dt * tw) / (dt_13m * tw_13m), 2)"              # M4
+vinod_tw = "(tw_1w + tw_1m + tw_3m) / 3 / tw"                      # M5
+dt_ratio = "dt_1w / dt_3m"                                         # M8
+sma = "close_both_10s / close_both_20s"                            # M9
+shrink = "avg_volume / volume"                                     # M10
+
+# Calculated over a stock's own earlier columns: [calculation, period].
+[history]
+spike_count = ["count(*) filter (where spike > 1.1)", "spikes"]    # M7
+shrink_avg = ["avg(shrink)", "shrinks"]
+shrink_max = ["max(shrink)", "shrinks"]
+
+[reports.volume_spike]    # R2
+groups = ["common"]
+rule = """(qty + qty_prev1) / 2 >= 2 * qty_3m and gain > 0
+    and qty_prev2 is not null"""
+
+[reports.tradeworth]      # R3
+groups = ["common", "bse_only"]
+rule = """dt_5d > dt_1m and dt_1m > dt_3m and tw_5d > tw_1m and tw_1m > tw_3m
+    and close > 1.05 * close_prev4 and close < 1.10 * close_prev4"""
+order = "tw_5d / tw_1m desc"
+top = 5
+
+[reports.shrink_volume]   # R4
+groups = ["common"]
+rule = "spike_count > 15 and shrink > 2.5 * shrink_avg and shrink >= shrink_max"
+
+[reports.trending]        # R5
+groups = ["common", "bse_only"]
+rule = """vinod_3m > 1.5 and vinod_13m > 1.5
+    and vinod_3m_prev1 > 1.5 and vinod_13m_prev1 > 1.5
+    and vinod_3m_prev2 > 1.5 and vinod_13m_prev2 > 1.5
+    and spike > 1.1 and close > close_50d"""
+
+[reports.trial]           # R6
+groups = ["common", "nse_only", "bse_only"]
+rule = """dt_5d > dt_3m and dt_5d > dt_13m and dpct_5d > dpct_3m and dpct_5d > dpct_13m
+    and tw_5d > tw_3m and tw_5d > tw_13m
+    and close > 1.05 * close_prev4 and close < 1.10 * close_prev4
+    and trades > 1.1 * trades_1m_before"""

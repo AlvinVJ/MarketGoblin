@@ -1,0 +1,3 @@
+# D%: average weighted by volume, instead of every day counting equally.
+[averages]
+dpct = "100 * sum(delivery) / sum(volume)"

@@ -1,0 +1,10 @@
+# Share changes the exchange files do not give a ratio for, or get wrong.
+# `shares` is how many shares one old share became: 5 for a split from Rs 10 to Rs 2,
+# 0.1 for a consolidation of 10 shares into 1. Use 1 to ignore an action.
+# Run `python -m market_goblin prepare` after a change.
+#
+# [[correction]]
+# listing = "BSE:532435"          # or an NSE symbol, such as "NSE:TECHM"
+# ex_date = 2026-05-27
+# shares = 0.1
+# note = "Where this came from"

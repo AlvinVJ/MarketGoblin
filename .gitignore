@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 # downloaded exchange files and the database stay out of git
 data/
+# old resources
+main15.py
+me.txt

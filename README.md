@@ -3,6 +3,7 @@
 Loads NSE and BSE daily price and delivery files into a DuckDB database.
 Reports come in later phases; see [docs/PLAN.md](docs/PLAN.md).
 Data oddities and the choices behind the code are in [docs/QUIRKS.md](docs/QUIRKS.md).
+The old app's formulas, kept as the baseline, are in [docs/FORMULAS.md](docs/FORMULAS.md).
 
 ## Set up
 
@@ -59,9 +60,44 @@ Put the downloads for a date in `data/raw/YYYY-MM-DD/`. Zips can stay zipped.
 
 Use `--from <folder>` to load from somewhere else. Loading a date again replaces it.
 
+## Try a different formula
+
+    python -m market_goblin compare weighted_delivery
+
+Runs the baseline and an experiment on the same days, and shows which stocks each report
+gains and loses. It covers the latest 20 trading days; use `--days 60` or
+`--day 2026-12-01` to change that. Nothing is saved to the database.
+
+An experiment is a small file in `experiments/` that holds only what differs from
+`experiments/baseline.toml`:
+
+    [averages]
+    dpct = "100 * sum(delivery) / sum(volume)"
+
+Leave `baseline.toml` alone: it matches [docs/FORMULAS.md](docs/FORMULAS.md).
+`agreed.toml` holds the changes decided on so far.
+
+## Download corporate actions
+
+    python -m market_goblin actions
+
+Fetches BSE's list for the whole period in one file, again on each run, and NSE's `PR` zip
+for each loaded day that is not there yet. They go in `data/corporate_actions/`.
+
+## Join and correct prices
+
+    python -m market_goblin prepare
+
+Joins a stock's history when its ISIN changes, and corrects prices for splits and bonuses.
+`load`, `history` and `actions` run it for you. Run it yourself after editing
+`price_corrections.toml`. Anything it cannot work out is listed in
+`data/corporate_actions/review.csv`.
+
 ## What is stored
 
-- `daily_prices`: every series and group, with delivery quantity attached
+- `daily_prices`: every series and group, with delivery quantity attached, as published
+- `prices`: the same, with ISINs joined and prices corrected for splits and bonuses
+- `share_changes`: the splits and bonuses applied
 - `securities`: a view of each security with its first and last date
 - `load_log`: row counts for every load
 

@@ -106,19 +106,60 @@ can reject. The loader checks for duplicates before writing.
 
 ## Stock identity and prices
 
-### Prices are stored as published, not adjusted
+### Turnover needs no correction for splits
 *Built*
 
-**Quirk:** Previous close is not adjusted for splits and bonuses either. `BOSCHLTD` closed at
-54,735 on 22 December 2026 and opened at 2,815 the next day.
+A split changes the price and the number of shares by opposite amounts, so the rupee value
+stays the same. DT, TW, TO, D%, PERCENT SPIKE, VINOD and SHRINK VOLUME are all safe. Only
+measures that use a price or a share count across days need correcting: gain %, moving
+averages, the 4-day price change and quantity per trade.
 
-**Effect:** Do not compare raw prices or volumes across dates. Adjusting them is part of
-Phase 3 and needs corporate action data, which we do not have yet.
+### An ISIN can change, so we join them
+*Built*
 
-### An ISIN can change
-*Proposed, for Phase 3*
+**Quirk:** A split usually gives a stock a new ISIN. The old app then saw a new stock and
+started its averages again. `INTERARCH` changed from `INE00M901018` to `INE00M901026` on
+30 November 2026.
 
-**Quirk:** A stock can get a new ISIN, often with a split. `BOSCHLTD` did on 23 December 2026.
+**Decision:** Two ISINs are one stock when the same NSE symbol or BSE code moves from one to
+the other, and their first 9 characters (which identify the company) match. The price files
+hold both, so nothing else is needed. The corporate action files have no ISINs.
 
-**Proposal:** Match NSE to BSE by ISIN within a day, but follow a stock over time by NSE symbol
-or BSE scrip code. Symbol changes need separate handling.
+### Prices are corrected using corporate actions
+*Built*
+
+**Decision:** Correct for every split and bonus, not only when the ISIN changes: most bonuses
+keep the same ISIN. `daily_prices` keeps the published figures. The `prices` view has the
+corrected ones, on today's share basis.
+
+**How a ratio is chosen:**
+
+- It comes from NSE's daily `bc` file and BSE's list. A bonus of 3:1 makes 4 shares from 1.
+- If NSE and BSE disagree, the one closer to the actual price move is used.
+- If the price did not move to match, the ratio is not applied.
+- Rights issues, demergers, consolidations and capital reductions are **not** corrected,
+  because the files give no usable ratio. They go in `data/corporate_actions/review.csv` if
+  the price opened more than 10% away. Add a ratio by hand in `price_corrections.toml`.
+
+### Corporate action files are untidy
+*Built*
+
+- NSE's older files write ex-dates as `19/09/2025`, later ones as `2026-11-30`.
+- Splits are spelled several ways: `FVSPLT FRM RS 10 TO RE 1`, `FV SPLT FRM RS 5 TO 2`.
+- `BONUS NCRPS` is preference shares, not a share bonus, and is ignored.
+- NSE lists actions ahead and may move them. One counts only if it is still in the last file
+  up to its ex-date.
+
+## Reports
+
+### Volume Spike uses rupees per trade
+*Built in `experiments/agreed.toml`; the baseline keeps the old rule*
+
+**Decision:** Compare turnover / trades (TW) instead of volume / trades.
+
+**Why:** After a 1:5 split each trade has 5 times the shares, which looks like a spike. Rupees
+per trade does not change. Over 79 days, joining ISINs alone gave about 90 false picks with
+shares per trade and none with rupees.
+
+**Effect:** Picks change even without splits, by about 3 or 4 stocks a day. Rupees per trade
+also rises with the price, so it leans slightly towards stocks that have been rising.

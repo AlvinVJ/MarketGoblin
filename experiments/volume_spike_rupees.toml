@@ -1,0 +1,4 @@
+# Volume Spike: rupees per trade (TW) instead of shares per trade.
+[reports.volume_spike]
+rule = """(tw + tw_prev1) / 2 >= 2 * tw_3m and gain > 0
+    and tw_prev2 is not null"""

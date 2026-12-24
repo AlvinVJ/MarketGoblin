@@ -1,0 +1,8 @@
+# The changes agreed so far for the new app. Reasons are in docs/QUIRKS.md.
+[data]
+history = "stock"
+prices = "adjusted"
+
+[reports.volume_spike]
+rule = """(tw + tw_prev1) / 2 >= 2 * tw_3m and gain > 0
+    and tw_prev2 is not null"""

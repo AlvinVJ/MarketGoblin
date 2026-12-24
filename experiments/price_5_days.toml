@@ -1,0 +1,10 @@
+# TradeWorth and Trial: price change over 5 trading days, instead of 4.
+[reports.tradeworth]
+rule = """dt_5d > dt_1m and dt_1m > dt_3m and tw_5d > tw_1m and tw_1m > tw_3m
+    and close > 1.05 * close_prev5 and close < 1.10 * close_prev5"""
+
+[reports.trial]
+rule = """dt_5d > dt_3m and dt_5d > dt_13m and dpct_5d > dpct_3m and dpct_5d > dpct_13m
+    and tw_5d > tw_3m and tw_5d > tw_13m
+    and close > 1.05 * close_prev5 and close < 1.10 * close_prev5
+    and trades > 1.1 * trades_1m_before"""

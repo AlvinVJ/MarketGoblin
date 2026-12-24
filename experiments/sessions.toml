@@ -1,0 +1,9 @@
+# Trading days instead of calendar periods.
+[periods]
+1w = "5 sessions"
+1m = "21 sessions"
+3m = "63 sessions"
+13m = "273 sessions"
+50d = "50 sessions"
+1m_before = "21 sessions before today"
+spikes = "63 sessions before today"
