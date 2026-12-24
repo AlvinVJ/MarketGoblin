@@ -35,7 +35,7 @@ def report_names(folder: Path = REPORTS) -> list[str]:
 
 def _read_report(name: str, folder: Path) -> dict:
     report = _read(name, folder)
-    known = {"title", "groups", "rule", "order", "top", "columns"}
+    known = {"title", "groups", "rule", "order", "top", "columns", "list_all"}
     missing = {"title", "groups", "rule", "columns"} - set(report)
     if missing or set(report) - known:
         problem = (f"needs {', '.join(sorted(missing))}" if missing else
@@ -177,12 +177,13 @@ def _stocks_by_listing(data: dict) -> str:
     """Common means listed on both: seen on each, in any series, in the past 3 months.
 
     A day traded on one exchange only still counts, with that exchange's figures.
+    A day is left out if either exchange has no previous close: the stock is newly listed.
     """
     return f"""shares as (select * from fields where substr(listed_isin, 8, 2) = '01'),
     allowed as (
       select *, (exchange = 'NSE' and series in ({_quoted(data["nse_restricted"])}))
         or (exchange = 'BSE' and series in ({_quoted(data["bse_restricted"])})) as held
-      from shares where prev_close > 0 and (
+      from shares where (
         (exchange = 'NSE' and series in ({_quoted(data["nse_series"])}))
         or (exchange = 'BSE' and symbol not like '%#'
             and series in ({_quoted(data["bse_groups"])})))),
@@ -191,6 +192,7 @@ def _stocks_by_listing(data: dict) -> str:
         arg_max(listed_isin, volume) as listed_isin, arg_max(close, volume) as close,
         arg_max(prev_close, volume) as prev_close,
         arg_max(published_close, volume) as published_close, sum(volume) as volume,
+        bool_or(coalesce(prev_close, 0) = 0) as new_listing,
         sum(turnover) as turnover, sum(trades) as trades, bool_or(held) as restricted,
         case when bool_or(delivery is null and not held) then null
           else sum(coalesce(delivery, volume)) end as delivery
@@ -210,19 +212,27 @@ def _stocks_by_listing(data: dict) -> str:
         coalesce(n.restricted, false) or coalesce(b.restricted, false) as restricted
       from (select * from traded where exchange = 'NSE') n
       full join (select * from traded where exchange = 'BSE') b
-        on n.day = b.day and n.isin = b.isin),
-    seen as (select distinct exchange, isin, day from shares),
+        on n.day = b.day and n.isin = b.isin
+      where not coalesce(n.new_listing, false) and not coalesce(b.new_listing, false)),
+    seen as (select exchange, isin, day, max(code) as code, max(symbol) as symbol
+      from shares group by exchange, isin, day),
     listed as (
       select e.*, n.day >= e.day - interval 3 month as on_nse,
-        b.day >= e.day - interval 3 month as on_bse
+        b.day >= e.day - interval 3 month as on_bse,
+        n.code as nse_symbol, b.code as bse_code, b.symbol as bse_name
       from either e
-      asof left join (select isin, day from seen where exchange = 'NSE') n
+      asof left join (select * from seen where exchange = 'NSE') n
         on n.isin = e.isin and n.day <= e.day
-      asof left join (select isin, day from seen where exchange = 'BSE') b
+      asof left join (select * from seen where exchange = 'BSE') b
         on b.isin = e.isin and b.day <= e.day),
     stocks as (
       select case when on_nse and on_bse then 'common' when on_nse then 'nse_only'
-        else 'bse_only' end as market, * exclude (on_nse, on_bse) from listed)"""
+        else 'bse_only' end as market,
+        * exclude (on_nse, on_bse, nse_symbol, bse_code, bse_name),
+        case when on_nse then nse_symbol end as nse_symbol,
+        case when on_bse then bse_code end as bse_code,
+        case when on_bse then bse_name end as bse_name
+      from listed)"""
 
 
 def _stocks(data: dict) -> str:
@@ -281,7 +291,7 @@ def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
       select trade_date as day, exchange, series, symbol, isin as listed_isin, key as isin,
         close::double as close, prev_close::double as prev_close, volume::double as volume,
         turnover::double as turnover, trades::double as trades,
-        delivery_qty::double as delivery, published_close::double as published_close
+        delivery_qty::double as delivery, published_close::double as published_close, code
       from {source} where isin not like 'INF%'),
     {_stocks(formulas['data'])},
     starts as (select s.*{listed(f"{sql} as first_{n}" for n, (sql, _) in periods.items())}
@@ -296,6 +306,8 @@ def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
     con.execute(f"create or replace temp table {table} "
                 "(report varchar, market varchar, day date, isin varchar, symbol varchar)")
     for name, report in reports.items():
+        if report.get("list_all"):
+            continue  # a full list selects nothing, so there is nothing to compare
         top = (f"qualify row_number() over (partition by day, market "
                f"order by {report['order']}, isin) <= {int(report['top'])}"
                if report.get("top") else "")

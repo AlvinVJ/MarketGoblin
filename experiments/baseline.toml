@@ -62,7 +62,8 @@ shrink = "avg_volume / volume"                                     # M10
 
 # Calculated over a stock's own earlier columns: [calculation, period].
 [history]
-spike_count = ["count(*) filter (where spike > 1.1)", "spikes"]    # M7
+# M7. Counted from spikes rounded to 2 decimals, as the daily run stored them.
+spike_count = ["count(*) filter (where round(dpct / dpct_13m, 2) > 1.1)", "spikes"]
 shrink_avg = ["avg(shrink)", "shrinks"]
 shrink_max = ["max(shrink)", "shrinks"]
 

@@ -1,0 +1,21 @@
+# R3. Delivery turnover and trade worth both rising: 5 days above 1 month above 3 months.
+# The price is up 5 to 10% on the close 4 trading days earlier.
+title = "TradeWorth Movement"
+groups = ["common", "bse_only"]
+rule = """dt_5d > dt_1m and dt_1m > dt_3m and tw_5d > tw_1m and tw_1m > tw_3m
+    and close > 1.05 * close_prev4 and close < 1.10 * close_prev4"""
+order = "tw_5d / tw_1m desc"
+top = 5
+
+[columns]
+"Date" = "day"
+"ISIN" = "listed_isin"
+"Nse Symbol" = "nse_symbol"
+"ScCode" = "bse_code"
+"ScName" = "bse_name"
+"Close" = "round(published_close, 2)"
+"5D1M_Ratio" = "round(tw_5d / tw_1m, 4)"
+# New columns, after the old app's.
+"DT 5D1M_Ratio" = "round(dt_5d / dt_1m, 4)"
+"Price change %, 4 days" = "round((close / close_prev4 - 1) * 100, 2)"
+"Turnover, crore" = "round(tov, 2)"

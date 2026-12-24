@@ -112,6 +112,7 @@ The report also shows D1 to D7 and A1 for 1 day, 1 week, 1 month, 3 months and 1
 - A stored spike is **M2** for one stock on one day.
 - The first build covers the latest 90 trading dates and **cuts** to 2 decimals. Each daily
   report then adds its own spike, **rounded** to 2 decimals.
+- The baseline here uses rounding for every day, because that is what a daily run stores.
 - The count covers stored dates from (date - 3 months) onwards, including that first day.
 - On the first run for a date, today's spike is not counted. On a rerun it is.
 - There is no upper date limit, so a report on an old date also counts later days.
@@ -182,9 +183,22 @@ In effect:
 
 ## 7. Baseline results
 
-From a rebuild of these rules in DuckDB on our stored data, not from running `main15.py`.
-It assumes Main was run once on every trading day, in order, with spikes cut to 2 decimals.
-Main and V.PRICE were not compared with old output.
+From a rebuild of these rules in DuckDB on our stored data (`experiments/baseline.toml`).
+
+### Checked against the real `main15.py`
+
+Compared with the reports `main15.py` wrote for 23 December 2026:
+
+| Report | Result |
+| --- | --- |
+| Main, 3,766 stocks | Every column matches except DEL SPIKE COUNT |
+| Volume Spike, TradeWorth (common and BSE-only) | Same stocks |
+| Shrink Volume | Same 91 stocks |
+
+- DEL SPIKE COUNT is the same for 3,252 of 3,765 stocks, and within 1 for 99%. The old count
+  comes from spikes saved on earlier days, so it depends on when those reports were run.
+- The rebuild has 94 more stocks. They have no price on the 4 days before, so Main dropped them.
+- One BSE-only row, `INE923R01019`, has its last columns shifted: known bug C2.
 
 ### Stocks selected
 
@@ -193,7 +207,7 @@ Main and V.PRICE were not compared with old output.
 | R2 Volume Spike | Common | 38 | 24.5 |
 | R3 TradeWorth, before the top 5 cut | Common | 22 | 22.5 |
 | | BSE-only | 21 | 23.0 |
-| R4 Shrink Volume | Common | 88 | 42.9 |
+| R4 Shrink Volume | Common | 91 | 44.9 |
 | R5 Trending | Common | 9 | 7.4 |
 | | BSE-only | 5 | 7.7 |
 | R6 Trial | Common | 10 | 6.7 |

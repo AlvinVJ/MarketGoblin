@@ -157,6 +157,12 @@ BSE-only, or was in no group at all.
   For 289 BSE stocks that joined NSE, rupees per trade fell by about a third in the first two
   weeks while turnover rose by about 28%. This can hide a Volume Spike; it does not create them.
 
+### A stock's listing day is left out
+*Built, kept from the old app*
+
+A day is skipped if either exchange gives no previous close, which means the stock is newly
+listed. Trading on that day is far heavier than normal and would inflate the averages for a year.
+
 ### Only company shares are included
 *Built*
 
@@ -247,3 +253,32 @@ published that day. Otherwise an old report would change after a later split.
 
 Every average ends on the report date or earlier, and a stock's group is based on the 3 months up
 to that date. The old app's spike count and V.PRICE could use later days.
+
+### Main lists every stock, including those the other reports skip
+*Built*
+
+**Decision:** Main selects nothing, so it leaves nothing out. It marks stocks that the other
+reports skip in the column `Series changed recently`. To skip them here too, remove
+`list_all = true` from `reports/main.toml`.
+
+It also keeps stocks with little history, which the old app dropped. See `Days of history`: with
+only a few days, a "13-month" average covers just those days.
+
+### Main keeps the old column names
+*Built*
+
+The first 41 columns have the old names in the old order, so existing spreadsheets still work.
+"Traders" in them means trades. New columns are added at the end.
+
+### The spike count rounds, while PERCENT SPIKE is cut
+*Built, kept from the old app*
+
+A spike of 1.105 to 1.109 shows as 1.10 but is counted as above 1.1. The old app's own reports
+work this way. Shrink Volume uses the count and needs more than 15, although a comment in
+`main15.py` says 10.
+
+### Stored figures are rounded very slightly
+*Built*
+
+`daily_metrics` keeps 10 decimals below 1,000 and 6 above. Without this, noise in the last digits
+could make the same report differ between runs.

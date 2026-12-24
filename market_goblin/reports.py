@@ -29,10 +29,12 @@ def select(con, settings: dict, name: str, group: str, day: date) -> tuple[list,
                         for heading, sql in report["columns"].items())
     order = f"{report['order']}, stock" if report.get("order") else "symbol, stock"
     limit = f"limit {int(report['top'])}" if report.get("top") else ""
+    # A full list shows every stock, including those the other reports skip.
+    every = "true" if report.get("list_all") else settings["every_report"]["rule"]
     try:
         rows = con.execute(
             f"select {columns} from daily_metrics where day = ? and market = ? "
-            f"and ({settings['every_report']['rule']}) and ({report['rule']}) "
+            f"and ({every}) and ({report['rule']}) "
             f"order by {order} {limit}", [day, group]).fetchall()
     except duckdb.Error as error:
         raise LoadError(f"reports/{name}.toml: {str(error).splitlines()[0]}\n"

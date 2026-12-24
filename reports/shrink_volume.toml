@@ -1,0 +1,16 @@
+# R4. Turnover has suddenly dried up in a stock that often has delivery spikes.
+# Shrink volume is the 13-month average turnover divided by today's.
+title = "Shrink Volume"
+groups = ["common"]
+rule = "spike_count > 15 and shrink > 2.5 * shrink_avg and shrink >= shrink_max"
+order = "nse_symbol"
+
+[columns]
+"Date" = "day"
+"Nse Symbol" = "nse_symbol"
+"Close Price" = "round(published_close, 2)"
+"Del Spike Count" = "spike_count"
+"Shrink Volume" = "round(shrink, 4)"
+# New columns, after the old app's.
+"Times recent average" = "round(shrink / shrink_avg, 2)"
+"Turnover, crore" = "round(tov, 4)"

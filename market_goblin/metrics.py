@@ -28,13 +28,19 @@ def fingerprint(settings: dict) -> str:
 def fill(con, reports=formulas.REPORTS) -> int:
     settings, _ = formulas.load(RULES, reports=reports)
     formulas.build(con, settings, "picks", AVERAGES)
-    helpers = [name for name, *_ in con.execute("describe worked").fetchall()
-               if name.startswith("first_")]
+    names = [(name, kind) for name, kind, *_ in con.execute("describe worked").fetchall()]
+    helpers = [name for name, _ in names if name.startswith("first_")]
+    # Adding up decimals leaves noise in the last digits, which differs from run to run and
+    # can tip a value such as 0.98315 either way when a report rounds it.
+    steady = ", ".join(f'case when abs("{n}") < 1000 then round("{n}", 10) '
+                       f'else round("{n}", 6) end as "{n}"'
+                       for n, kind in names if kind == "DOUBLE" and n not in helpers)
     # Free the old table's space first, so the file does not keep growing.
     con.execute("drop table if exists daily_metrics")
     con.execute("checkpoint")
     con.execute(f"""create table daily_metrics as
-        select * exclude (sn, {', '.join(f'"{h}"' for h in helpers)}) rename (isin as stock)
+        select * exclude (sn, {', '.join(f'"{h}"' for h in helpers)}) 
+          replace ({steady}) rename (isin as stock)
         from worked order by day, stock""")
     con.execute("drop table worked")
     con.execute("create or replace table metrics_formulas as select ? as formulas",

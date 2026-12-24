@@ -21,6 +21,7 @@ spike = "case when not restricted then trunc(dpct / dpct_13m, 2) end"
 v_price = "close / close_4d_before"    # M6, always the 4 days before the report date
 
 [history]
+spike_count = ["count(*) filter (where not restricted and round(dpct / dpct_13m, 2) > 1.1)", "spikes"]
 days_13m = ["count(*)", "13m"]         # how much history is behind the 13-month averages
 recent_days = ["count(*)", "recent"]
 recent_restricted = ["count(*) filter (where restricted)", "recent"]

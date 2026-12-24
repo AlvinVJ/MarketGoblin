@@ -77,6 +77,17 @@ def test_joining_nse_later_does_not_rewrite_or_cut_the_past(market):
     assert get(market, "market, days_13m", "LATE", 6) == ("common", 7)
 
 
+def test_listing_day_is_left_out(market):
+    for n in range(5):
+        market.add(n, "NSE", "IPO", "EQ", isin(1), 90000 if n == 0 else 1000)
+        market.add(n, "BSE", "1", "A", isin(1))
+    market.con.execute("update daily_prices set prev_close = 0 where exchange = 'BSE' "
+                       "and trade_date = ?", [day(0)])
+    market.finish()
+    assert get(market, "volume", "IPO", 0) is None
+    assert get(market, "days_13m, tov_13m", "IPO", 4) == (4, 0.02)
+
+
 def test_restricted_days_are_all_delivered_but_never_a_spike(market):
     for n in range(12):
         held = 5 <= n < 10

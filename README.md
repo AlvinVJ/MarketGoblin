@@ -66,6 +66,13 @@ Use `--from <folder>` to load from somewhere else. Loading a date again replaces
     python -m market_goblin report volume_spike 2026-11-27
     python -m market_goblin report all
 
+| Report | Shows |
+| --- | --- |
+| `main` | Every stock with all its measures, in the old app's columns |
+| `volume_spike` | Average trade at least twice its normal size, and the price up |
+| `tradeworth` | Delivery turnover and trade worth rising, price up 5 to 10%; top 5 |
+| `shrink_volume` | Turnover suddenly low in a stock with frequent delivery spikes |
+
 Writes a CSV for each group of stocks to `data/reports/<date>/`. Without a date it uses the
 newest day. Running it again replaces the file.
 
