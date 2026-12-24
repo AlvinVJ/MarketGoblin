@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import actions, compare, db, history, prepare
+from . import actions, compare, db, history, metrics, prepare
 from .config import load_settings
 from .errors import LoadError
 from .loader import load_day
@@ -19,7 +19,8 @@ def _add_range(command) -> None:
 
 def _prepare(settings: dict) -> None:
     with closing(db.connect(settings["database"])) as con:
-        prepare.run(con, _actions_folder(settings))
+        if prepare.run(con, _actions_folder(settings)):
+            print(f"Worked out {metrics.fill(con):,} rows of daily figures.")
 
 
 def _actions_folder(settings: dict) -> Path:
@@ -49,7 +50,11 @@ def main(argv: list[str] | None = None) -> int:
     fill.add_argument("--retry", action="store_true",
                       help="also ask again for dates marked as having no data")
     _add_range(commands.add_parser("actions", help="download corporate actions"))
-    commands.add_parser("prepare", help="join ISINs and work out price corrections again")
+    commands.add_parser("prepare", help="work everything out again from the loaded data")
+    figures = commands.add_parser("show", help="show a stock's figures for one day")
+    figures.add_argument("symbol", help="NSE or BSE symbol, such as RELIANCE")
+    figures.add_argument("day", type=date.fromisoformat, nargs="?",
+                         help="YYYY-MM-DD (default: newest)")
     trial = commands.add_parser("compare", help="compare an experiment with the baseline")
     trial.add_argument("name", help="a file in experiments/, without .toml")
     trial.add_argument("--day", type=date.fromisoformat, help="last day (default: newest)")
@@ -65,6 +70,10 @@ def main(argv: list[str] | None = None) -> int:
             return _load(settings, args)
         if args.command == "prepare":
             _prepare(settings)
+            return 0
+        if args.command == "show":
+            with closing(db.connect(settings["database"])) as con:
+                metrics.show(con, args.symbol, args.day)
             return 0
         if args.command == "compare":
             if args.days < 1:

@@ -11,7 +11,7 @@ Counts are from the data for 1 August 2025 to 23 December 2026.
 ## Delivery
 
 ### Restricted stocks count as 100% delivery, and never as a spike
-*Agreed, for Phase 3*
+*Built*
 
 **Quirk:** Some stocks are trade-to-trade: same-day buying and selling is not allowed, so
 every traded share is delivered. NSE leaves them out of its delivery file, so
@@ -29,7 +29,7 @@ The BSE list comes from the data: every row in these groups has exactly 100% del
 1. A day is restricted if the stock is in one of these on either exchange.
 2. Fill NSE's blank with 100% in the calculations. `daily_prices` keeps the blank.
 3. Leave restricted days out of spike counts and out of the 13-month average delivery %.
-4. Keep the series list in a settings file.
+4. The series lists are in `experiments/agreed.toml`.
 
 **Why:** A spike is a day with delivery % above 1.1 times its 13-month average. A stock with
 40% delivery that moves from `EQ` to `BE` would show 100 / 40 = 2.5, though only the trading
@@ -37,6 +37,20 @@ rule changed. Counting those days in the average would also raise it and hide re
 after the stock returns to `EQ`. On NSE, 639 stocks made this move at least once.
 
 **Effect:** A stock that is always restricted never shows a spike.
+
+### Moving into a restricted series makes trades look bigger
+*Proposed, for Phase 4*
+
+**Quirk:** When a common stock becomes restricted, its rupees per trade (TW) rise by about 42%
+even though turnover falls by about 78%, because the small same-day trades disappear. Measured
+over 10 days before and after 745 moves. TW compared across the move is then misleading.
+
+**Size:** Stocks that changed in the past 3 months are 14% of common stocks, but 27% of Volume
+Spike picks.
+
+**Proposal:** Reports skip a stock whose status changed in the past 3 months. `daily_metrics`
+has `restricted_3m` and `days_3m`; the status changed if the first is above 0 but below the
+second.
 
 ### Other blank delivery quantities stay blank
 *Built*
@@ -103,6 +117,31 @@ If one is missing or unreadable, nothing is stored for that date.
 
 Reloading deletes a date and inserts it again in one transaction, which DuckDB's index checks
 can reject. The loader checks for duplicates before writing.
+
+## Groups
+
+### A stock's group goes by where it is listed, not where it traded that day
+*Built*
+
+**Decision:** Common means seen on both exchanges, in any series, in the past 3 months. Only
+then are rows filtered by series. The group can change over time: 298 BSE stocks also joined NSE
+during the period, and stay BSE-only for the days before that.
+
+**Why:** The old app looked only at the series it loaded, so a stock in `BE` on NSE looked
+BSE-only, or was in no group at all.
+
+**Details:**
+
+- If a common stock trades on only one exchange that day, that exchange's figures are used.
+  The old app dropped the day.
+- When a stock joins a second exchange, its history carries on. Its trade size can still shift,
+  because trades on BSE are usually smaller.
+
+### Only company shares are included
+*Built*
+
+Characters 8 and 9 of the ISIN must be `01`. This leaves out bonds and also rights entitlements
+such as `NDTV-RE`, which trade in `BE`.
 
 ## Stock identity and prices
 

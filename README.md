@@ -84,20 +84,27 @@ Leave `baseline.toml` alone: it matches [docs/FORMULAS.md](docs/FORMULAS.md).
 Fetches BSE's list for the whole period in one file, again on each run, and NSE's `PR` zip
 for each loaded day that is not there yet. They go in `data/corporate_actions/`.
 
-## Join and correct prices
+## Work out the daily figures
 
     python -m market_goblin prepare
 
-Joins a stock's history when its ISIN changes, and corrects prices for splits and bonuses.
+Joins a stock's history when its ISIN changes, corrects prices for splits and bonuses, and
+fills `daily_metrics` using the rules in `experiments/agreed.toml`. Takes about 25 seconds.
 `load`, `history` and `actions` run it for you. Run it yourself after editing
 `price_corrections.toml`. Anything it cannot work out is listed in
 `data/corporate_actions/review.csv`.
+
+## Look up a stock
+
+    python -m market_goblin show INTERARCH
+    python -m market_goblin show INTERARCH 2026-11-30
 
 ## What is stored
 
 - `daily_prices`: every series and group, with delivery quantity attached, as published
 - `prices`: the same, with ISINs joined and prices corrected for splits and bonuses
 - `share_changes`: the splits and bonuses applied
+- `daily_metrics`: one row per stock per day, with every measure and average the reports use
 - `securities`: a view of each security with its first and last date
 - `load_log`: row counts for every load
 

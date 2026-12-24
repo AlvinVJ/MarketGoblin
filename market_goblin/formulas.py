@@ -84,7 +84,7 @@ def _closing(text: str, start: int) -> int:
 
 def _over(calculation: str, first: str, end: str) -> str:
     """Make each aggregate in the calculation, such as sum(...), cover the period."""
-    window = (f" over (partition by market, isin order by sn "
+    window = (f" over (partition by isin order by sn "
               f"range between {first} preceding and {end})")
     result, position = "", 0
     while match := AGGREGATE.search(calculation, position):
@@ -118,15 +118,100 @@ def _source(con, data: dict) -> str:
     return "(select *, isin as key from daily_prices)"
 
 
-def build(con, formulas: dict, table: str) -> None:
-    """Create `table`: one row per selected stock, report and day."""
+def _quoted(values: list[str]) -> str:
+    return ", ".join("'" + v.replace("'", "''") + "'" for v in values) or "null"
+
+
+def _stocks_same_day(data: dict) -> str:
+    """The old app's groups: common means a row on both exchanges that day."""
+    return f"""nse as (select * from fields where exchange = 'NSE' and prev_close is not null
+      and series in ({_quoted(data["nse_series"])})),
+    bse as (select * from fields where exchange = 'BSE' and prev_close <> 0
+      and symbol not like '%#' and series in ({_quoted(data["bse_groups"])})),
+    stocks as (
+      select 'common' as market, day, n.symbol, n.listed_isin, isin, n.close, n.prev_close,
+        (n.close + b.close) / 2 as close_both, n.volume + b.volume as volume,
+        n.turnover + b.turnover as turnover, n.trades + b.trades as trades,
+        n.delivery + b.delivery as delivery, false as restricted
+      from nse n join bse b using (day, isin)
+      union all
+      select 'nse_only', day, symbol, listed_isin, isin, close, prev_close, close, volume,
+        turnover, trades, delivery, false from nse where isin not in (select isin from bse)
+      union all
+      select 'bse_only', day, symbol, listed_isin, isin, close, prev_close, close, volume,
+        turnover, trades, delivery, false from bse where isin not in (select isin from nse))"""
+
+
+def _stocks_by_listing(data: dict) -> str:
+    """Common means listed on both: seen on each, in any series, in the past 3 months.
+
+    A day traded on one exchange only still counts, with that exchange's figures.
+    """
+    return f"""shares as (select * from fields where substr(listed_isin, 8, 2) = '01'),
+    allowed as (
+      select *, (exchange = 'NSE' and series in ({_quoted(data["nse_restricted"])}))
+        or (exchange = 'BSE' and series in ({_quoted(data["bse_restricted"])})) as held
+      from shares where prev_close > 0 and (
+        (exchange = 'NSE' and series in ({_quoted(data["nse_series"])}))
+        or (exchange = 'BSE' and symbol not like '%#'
+            and series in ({_quoted(data["bse_groups"])})))),
+    traded as (
+      select day, exchange, isin, arg_max(symbol, volume) as symbol,
+        arg_max(listed_isin, volume) as listed_isin, arg_max(close, volume) as close,
+        arg_max(prev_close, volume) as prev_close, sum(volume) as volume,
+        sum(turnover) as turnover, sum(trades) as trades, bool_or(held) as restricted,
+        case when bool_or(delivery is null and not held) then null
+          else sum(coalesce(delivery, volume)) end as delivery
+      from allowed group by day, exchange, isin),
+    either as (
+      select coalesce(n.day, b.day) as day, coalesce(n.isin, b.isin) as isin,
+        coalesce(n.symbol, b.symbol) as symbol,
+        coalesce(n.listed_isin, b.listed_isin) as listed_isin,
+        coalesce(n.close, b.close) as close, coalesce(n.prev_close, b.prev_close) as prev_close,
+        (coalesce(n.close, b.close) + coalesce(b.close, n.close)) / 2 as close_both,
+        coalesce(n.volume, 0) + coalesce(b.volume, 0) as volume,
+        coalesce(n.turnover, 0) + coalesce(b.turnover, 0) as turnover,
+        coalesce(n.trades, 0) + coalesce(b.trades, 0) as trades,
+        case when n.isin is null then b.delivery when b.isin is null then n.delivery
+          else n.delivery + b.delivery end as delivery,
+        coalesce(n.restricted, false) or coalesce(b.restricted, false) as restricted
+      from (select * from traded where exchange = 'NSE') n
+      full join (select * from traded where exchange = 'BSE') b
+        on n.day = b.day and n.isin = b.isin),
+    seen as (select distinct exchange, isin, day from shares),
+    listed as (
+      select e.*, n.day >= e.day - interval 3 month as on_nse,
+        b.day >= e.day - interval 3 month as on_bse
+      from either e
+      asof left join (select isin, day from seen where exchange = 'NSE') n
+        on n.isin = e.isin and n.day <= e.day
+      asof left join (select isin, day from seen where exchange = 'BSE') b
+        on b.isin = e.isin and b.day <= e.day),
+    stocks as (
+      select case when on_nse and on_bse then 'common' when on_nse then 'nse_only'
+        else 'bse_only' end as market, * exclude (on_nse, on_bse) from listed)"""
+
+
+def _stocks(data: dict) -> str:
+    kinds = {"same day": _stocks_same_day, "listing": _stocks_by_listing}
+    if data["groups"] not in kinds:
+        raise LoadError(f"[data] groups must be one of: {', '.join(kinds)}")
+    return kinds[data["groups"]](data)
+
+
+def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
+    """Create `table`: one row per selected stock, report and day.
+
+    Every figure behind it is left in the temporary table `worked`. `extra` names period
+    averages to work out even if no formula uses them.
+    """
     source = _source(con, formulas["data"])
     periods = {n: _first_session(n, t) for n, t in formulas["periods"].items()}
     daily, averages = formulas["daily"], formulas["averages"]
     columns, history = formulas["columns"], formulas["history"]
     reports = formulas["reports"]
 
-    used = set()
+    used = set(extra)
     for text in [*columns.values(), *(calc for calc, _ in history.values()),
                  *(r[k] for r in reports.values() for k in ("rule", "order") if k in r)]:
         used |= _names(text)
@@ -152,9 +237,6 @@ def build(con, formulas: dict, table: str) -> None:
     def listed(items):
         return "".join(f", {i}" for i in items)
 
-    def quoted(values):
-        return ", ".join("'" + v.replace("'", "''") + "'" for v in values)
-
     con.execute(f"""
     create or replace temp table sessions as
       select day, row_number() over (order by day) as sn
@@ -164,24 +246,10 @@ def build(con, formulas: dict, table: str) -> None:
     with fields as (
       select trade_date as day, exchange, series, symbol, isin as listed_isin, key as isin,
         close::double as close, prev_close::double as prev_close, volume::double as volume,
-        turnover::double as turnover, trades::double as trades, delivery_qty::double as delivery
+        turnover::double as turnover, trades::double as trades,
+        delivery_qty::double as delivery, code
       from {source} where isin not like 'INF%'),
-    nse as (select * from fields where exchange = 'NSE' and prev_close is not null
-      and series in ({quoted(formulas["data"]["nse_series"])})),
-    bse as (select * from fields where exchange = 'BSE' and prev_close <> 0
-      and symbol not like '%#' and series in ({quoted(formulas["data"]["bse_groups"])})),
-    stocks as (
-      select 'common' as market, day, n.symbol, n.listed_isin, isin, n.close, n.prev_close,
-        (n.close + b.close) / 2 as close_both, n.volume + b.volume as volume,
-        n.turnover + b.turnover as turnover, n.trades + b.trades as trades,
-        n.delivery + b.delivery as delivery
-      from nse n join bse b using (day, isin)
-      union all
-      select 'nse_only', day, symbol, listed_isin, isin, close, prev_close, close, volume, turnover,
-        trades, delivery from nse where isin not in (select isin from bse)
-      union all
-      select 'bse_only', day, symbol, listed_isin, isin, close, prev_close, close, volume, turnover,
-        trades, delivery from bse where isin not in (select isin from nse)),
+    {_stocks(formulas['data'])},
     starts as (select s.*{listed(f"{sql} as first_{n}" for n, (sql, _) in periods.items())}
       from sessions s),
     measured as (select *{listed(f"{sql} as {n}" for n, sql in daily.items())}
@@ -198,5 +266,5 @@ def build(con, formulas: dict, table: str) -> None:
                f"order by {report['order']}, isin) <= {int(report['top'])}"
                if report.get("top") else "")
         con.execute(f"insert into {table} select '{name}', market, day, listed_isin, symbol "
-                    f"from worked where market in ({quoted(report['groups'])}) "
+                    f"from worked where market in ({_quoted(report['groups'])}) "
                     f"and ({report['rule']}) {top}")

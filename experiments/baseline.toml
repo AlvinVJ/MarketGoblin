@@ -9,6 +9,9 @@
 [data]
 history = "isin"         # "isin": a new ISIN is a new stock. "stock": joined by `prepare`
 prices = "published"     # or "adjusted" for splits and bonuses
+groups = "same day"      # "same day": common means traded on both that day. Or "listing"
+nse_restricted = []      # trade-to-trade series, used with groups = "listing"
+bse_restricted = []
 nse_series = ["EQ"]
 bse_groups = ["A", "B", "X", "XT", "MS", "P", "T", "TS", "Z", "ZP"]
 

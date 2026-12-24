@@ -1,7 +1,30 @@
-# The changes agreed so far for the new app. Reasons are in docs/QUIRKS.md.
+# The rules agreed for the new app. `prepare` uses this file to fill daily_metrics.
+# Reasons are in docs/QUIRKS.md.
 [data]
 history = "stock"
 prices = "adjusted"
+groups = "listing"
+nse_series = ["EQ", "BE", "BZ"]
+nse_restricted = ["BE", "BZ"]
+bse_restricted = ["T", "TS", "XT", "MT", "Z", "ZP", "P", "R"]
+
+[periods]
+4d_before = "4 sessions before today"
+
+# Restricted days are always 100% delivered, so they would distort the average.
+[averages]
+dpct = "avg(dpct) filter (where not restricted)"
+
+[columns]
+spike = "case when not restricted then trunc(dpct / dpct_13m, 2) end"
+v_price = "close / close_4d_before"    # M6, always the 4 days before the report date
+
+[history]
+days_13m = ["count(*)", "13m"]         # how much history is behind the 13-month averages
+# If restricted_3m is above 0 but below days_3m, the stock moved in or out of a restricted
+# series in the past 3 months, which changes its trade size by itself.
+days_3m = ["count(*)", "3m"]
+restricted_3m = ["count(*) filter (where restricted)", "3m"]
 
 [reports.volume_spike]
 rule = """(tw + tw_prev1) / 2 >= 2 * tw_3m and gain > 0

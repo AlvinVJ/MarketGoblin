@@ -191,11 +191,12 @@ def work_out(actions, corrections, prices: Prices, last_day: date):
     return changes, review
 
 
-def run(con, folder: Path, corrections: Path = ROOT / "price_corrections.toml") -> None:
+def run(con, folder: Path, corrections: Path = ROOT / "price_corrections.toml") -> bool:
+    """Return False if there is nothing loaded to work on."""
     last_day = con.execute("select max(trade_date) from daily_prices").fetchone()[0]
     if last_day is None:
         print("Nothing loaded yet.")
-        return
+        return False
     stocks = link_isins(con)
     prices = Prices(con, stocks)
     actions = action_files.read_all(folder)
@@ -247,6 +248,7 @@ def run(con, folder: Path, corrections: Path = ROOT / "price_corrections.toml") 
             writer.writerow(("Stock", "Date", "Issue", "Detail", "Previous close / open"))
             writer.writerows(sorted(review, key=lambda r: (r[2], r[1], r[0])))
         print(f"{len(review)} to check, listed in {path}")
+    return True
 
 
 def check_current(con) -> None:
