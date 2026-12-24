@@ -60,6 +60,32 @@ Put the downloads for a date in `data/raw/YYYY-MM-DD/`. Zips can stay zipped.
 
 Use `--from <folder>` to load from somewhere else. Loading a date again replaces it.
 
+## Run a report
+
+    python -m market_goblin report volume_spike
+    python -m market_goblin report volume_spike 2026-11-27
+    python -m market_goblin report all
+
+Writes a CSV for each group of stocks to `data/reports/<date>/`. Without a date it uses the
+newest day. Running it again replaces the file.
+
+### Add a report
+
+Add one file to `reports/`, for example `reports/big_gain.toml`:
+
+    title = "Big gain"
+    groups = ["common", "bse_only"]        # also nse_only
+    rule = "gain > 10 and tov > 5"
+    order = "gain desc"                    # optional
+    top = 20                               # optional
+
+    [columns]
+    "Symbol" = "symbol"
+    "Gain %" = "round(gain, 2)"
+
+Rules and columns can use anything in `daily_metrics`. If one needs an average or earlier value
+that is not there yet, such as `close_prev7`, run `prepare` once.
+
 ## Try a different formula
 
     python -m market_goblin compare weighted_delivery
@@ -75,7 +101,7 @@ An experiment is a small file in `experiments/` that holds only what differs fro
     dpct = "100 * sum(delivery) / sum(volume)"
 
 Leave `baseline.toml` alone: it matches [docs/FORMULAS.md](docs/FORMULAS.md).
-`agreed.toml` holds the changes decided on so far.
+`agreed.toml` holds the changes decided on so far, and takes its report rules from `reports/`.
 
 ## Download corporate actions
 

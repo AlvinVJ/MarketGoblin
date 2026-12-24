@@ -212,7 +212,7 @@ corrected ones, on today's share basis.
 ## Reports
 
 ### Volume Spike uses rupees per trade
-*Built in `experiments/agreed.toml`; the baseline keeps the old rule*
+*Built; the baseline keeps the old rule*
 
 **Decision:** Compare turnover / trades (TW) instead of volume / trades.
 
@@ -222,3 +222,28 @@ shares per trade and none with rupees.
 
 **Effect:** Picks change even without splits, by about 3 or 4 stocks a day. Rupees per trade
 also rises with the price, so it leans slightly towards stocks that have been rising.
+
+### Volume Spike can pick a stock that is quiet today
+*Built, kept from the old app*
+
+The rule averages today and yesterday, so a very large day yesterday is enough by itself. On
+23 December 2026, 3 of the 34 stocks were below their normal trade size that day. The column
+`Times normal, today only` shows it.
+
+### A report is one file
+*Built*
+
+**Decision:** `reports/<name>.toml` holds a report's rule, groups and columns. The plan had a
+second `.sql` file. One file means `compare` and `report` always use the same rule.
+
+### Reports show the published close
+*Built*
+
+Calculations use prices corrected for splits, but the `Close` column is the price the exchange
+published that day. Otherwise an old report would change after a later split.
+
+### A report never uses later data
+*Built*
+
+Every average ends on the report date or earlier, and a stock's group is based on the 3 months up
+to that date. The old app's spike count and V.PRICE could use later days.

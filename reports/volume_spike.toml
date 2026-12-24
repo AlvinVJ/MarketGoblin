@@ -1,0 +1,19 @@
+# R2. The average trade over two days is at least twice its normal size, and the price is up.
+title = "Volume Spike"
+groups = ["common"]
+rule = """(tw + tw_prev1) / 2 >= 2 * tw_3m and gain > 0
+    and tw_prev2 is not null"""
+order = "(tw + tw_prev1) / tw_3m desc"
+
+# Column heading = what to show, in this order.
+[columns]
+"Date" = "day"
+"ISIN" = "listed_isin"
+"Symbol" = "symbol"
+"Close" = "round(published_close, 2)"
+"Gain %" = "round(gain, 2)"
+"Rupees per trade, 2-day avg" = "round((tw + tw_prev1) / 2)"
+"Rupees per trade, 3-month avg" = "round(tw_3m)"
+"Times normal" = "round((tw + tw_prev1) / 2 / tw_3m, 2)"
+"Times normal, today only" = "round(tw / tw_3m, 2)"
+"Turnover, crore" = "round(tov, 2)"

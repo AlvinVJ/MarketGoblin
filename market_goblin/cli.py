@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import actions, compare, db, history, metrics, prepare
+from . import actions, compare, db, history, metrics, prepare, reports
 from .config import load_settings
 from .errors import LoadError
 from .loader import load_day
@@ -55,6 +55,10 @@ def main(argv: list[str] | None = None) -> int:
     figures.add_argument("symbol", help="NSE or BSE symbol, such as RELIANCE")
     figures.add_argument("day", type=date.fromisoformat, nargs="?",
                          help="YYYY-MM-DD (default: newest)")
+    write = commands.add_parser("report", help="write a report as CSV")
+    write.add_argument("name", help='a file in reports/, without .toml, or "all"')
+    write.add_argument("day", type=date.fromisoformat, nargs="?",
+                       help="YYYY-MM-DD (default: newest)")
     trial = commands.add_parser("compare", help="compare an experiment with the baseline")
     trial.add_argument("name", help="a file in experiments/, without .toml")
     trial.add_argument("--day", type=date.fromisoformat, help="last day (default: newest)")
@@ -74,6 +78,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "show":
             with closing(db.connect(settings["database"])) as con:
                 metrics.show(con, args.symbol, args.day)
+            return 0
+        if args.command == "report":
+            with closing(db.connect(settings["database"])) as con:
+                reports.run(con, args.name, args.day, settings["database"].parent / "reports")
             return 0
         if args.command == "compare":
             if args.days < 1:

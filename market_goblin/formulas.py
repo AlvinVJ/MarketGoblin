@@ -10,6 +10,8 @@ from .errors import LoadError
 from .prepare import check_current
 
 FOLDER = ROOT / "experiments"
+REPORTS = ROOT / "reports"
+GROUPS = ("common", "nse_only", "bse_only")
 BASE = ["volume", "turnover", "trades", "delivery", "close", "prev_close", "close_both"]
 AGGREGATE = re.compile(r"\b(avg|sum|count|min|max|median|mad|mode|stddev|quantile_cont)\(", re.I)
 PERIOD = re.compile(r"(\d+) (days?|months?|sessions?)( including first day)?( before today)?")
@@ -27,8 +29,30 @@ def _read(name: str, folder: Path) -> dict:
         raise LoadError(f"{path.name}: {error}")
 
 
-def load(name: str, folder: Path = FOLDER) -> tuple[dict, list[str]]:
-    """Return (the baseline with the experiment's changes, what changed)."""
+def report_names(folder: Path = REPORTS) -> list[str]:
+    return sorted(p.stem for p in folder.glob("*.toml"))
+
+
+def _read_report(name: str, folder: Path) -> dict:
+    report = _read(name, folder)
+    known = {"title", "groups", "rule", "order", "top", "columns"}
+    missing = {"title", "groups", "rule", "columns"} - set(report)
+    if missing or set(report) - known:
+        problem = (f"needs {', '.join(sorted(missing))}" if missing else
+                   f"has unknown settings: {', '.join(sorted(set(report) - known))}")
+        raise LoadError(f"reports/{name}.toml {problem}")
+    if not report["groups"] or set(report["groups"]) - set(GROUPS):
+        raise LoadError(f"reports/{name}.toml: groups can be {', '.join(GROUPS)}")
+    if report.get("top") and not report.get("order"):
+        raise LoadError(f"reports/{name}.toml: top needs an order")
+    return report
+
+
+def load(name: str, folder: Path = FOLDER, reports: Path = REPORTS) -> tuple[dict, list[str]]:
+    """Return (the baseline with the experiment's changes, what changed).
+
+    "agreed" also takes its report rules from the files in reports/.
+    """
     formulas = _read("baseline", folder)
     if name == "baseline":
         return formulas, []
@@ -38,14 +62,21 @@ def load(name: str, folder: Path = FOLDER) -> tuple[dict, list[str]]:
         for key, value in new.items():
             here = f"{where}{key}"
             if isinstance(value, dict):
-                if key not in old:
+                if key not in old and where != "reports.":
                     raise LoadError(f"{name}.toml: there is no section [{here}] in the baseline")
-                merge(old[key], value, here + ".")
+                merge(old.setdefault(key, {}), value, here + ".")
             elif old.get(key) != value:
                 changes.append(here if key in old else f"{here} (new)")
                 old[key] = value
 
     merge(formulas, copy.deepcopy(_read(name, folder)), "")
+    if name == "agreed":
+        for report in report_names(reports):
+            new = _read_report(report, reports)
+            old = formulas["reports"].get(report, {})
+            changes += [f"reports.{report}.{key}" for key in ("groups", "rule", "top")
+                        if old.get(key) != new.get(key)]
+            formulas["reports"][report] = new
     if not changes:
         raise LoadError(f"{name}.toml changes nothing")
     return formulas, changes
@@ -113,9 +144,9 @@ def _source(con, data: dict) -> str:
     if data["prices"] == "adjusted":
         return f"(select *, {data['history']} as key from prices)"
     if data["history"] == "stock":
-        return ("(select p.*, coalesce(s.stock, p.isin) as key "
+        return ("(select p.*, coalesce(s.stock, p.isin) as key, close as published_close "
                 "from daily_prices p left join stocks s using (isin))")
-    return "(select *, isin as key from daily_prices)"
+    return "(select *, isin as key, close as published_close from daily_prices)"
 
 
 def _quoted(values: list[str]) -> str:
@@ -158,7 +189,8 @@ def _stocks_by_listing(data: dict) -> str:
     traded as (
       select day, exchange, isin, arg_max(symbol, volume) as symbol,
         arg_max(listed_isin, volume) as listed_isin, arg_max(close, volume) as close,
-        arg_max(prev_close, volume) as prev_close, sum(volume) as volume,
+        arg_max(prev_close, volume) as prev_close,
+        arg_max(published_close, volume) as published_close, sum(volume) as volume,
         sum(turnover) as turnover, sum(trades) as trades, bool_or(held) as restricted,
         case when bool_or(delivery is null and not held) then null
           else sum(coalesce(delivery, volume)) end as delivery
@@ -168,6 +200,7 @@ def _stocks_by_listing(data: dict) -> str:
         coalesce(n.symbol, b.symbol) as symbol,
         coalesce(n.listed_isin, b.listed_isin) as listed_isin,
         coalesce(n.close, b.close) as close, coalesce(n.prev_close, b.prev_close) as prev_close,
+        coalesce(n.published_close, b.published_close) as published_close,
         (coalesce(n.close, b.close) + coalesce(b.close, n.close)) / 2 as close_both,
         coalesce(n.volume, 0) + coalesce(b.volume, 0) as volume,
         coalesce(n.turnover, 0) + coalesce(b.turnover, 0) as turnover,
@@ -213,7 +246,8 @@ def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
 
     used = set(extra)
     for text in [formulas["every_report"]["rule"], *columns.values(), *(calc for calc, _ in history.values()),
-                 *(r[k] for r in reports.values() for k in ("rule", "order") if k in r)]:
+                 *(r[k] for r in reports.values() for k in ("rule", "order") if k in r),
+                 *(sql for r in reports.values() for sql in r.get("columns", {}).values())]:
         used |= _names(text)
     # "dt_3m_prev1" needs "dt_3m" first.
     earlier = {m.groups() for m in (re.fullmatch(r"(\w+?)_prev(\d+)", n) for n in used) if m}
@@ -247,7 +281,7 @@ def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
       select trade_date as day, exchange, series, symbol, isin as listed_isin, key as isin,
         close::double as close, prev_close::double as prev_close, volume::double as volume,
         turnover::double as turnover, trades::double as trades,
-        delivery_qty::double as delivery, code
+        delivery_qty::double as delivery, published_close::double as published_close
       from {source} where isin not like 'INF%'),
     {_stocks(formulas['data'])},
     starts as (select s.*{listed(f"{sql} as first_{n}" for n, (sql, _) in periods.items())}

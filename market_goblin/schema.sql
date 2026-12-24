@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS prepared (
 );
 
 -- daily_prices with one identity per stock, and prices on today's share basis.
-CREATE VIEW IF NOT EXISTS prices AS
+CREATE OR REPLACE VIEW prices AS
 SELECT p.trade_date, p.exchange, p.code, p.series, p.isin, p.symbol, p.name,
        COALESCE(s.stock, p.isin) AS stock,
        p.open  / COALESCE(f.factor, 1) AS open,
@@ -91,6 +91,7 @@ SELECT p.trade_date, p.exchange, p.code, p.series, p.isin, p.symbol, p.name,
        p.low   / COALESCE(f.factor, 1) AS low,
        p.close / COALESCE(f.factor, 1) AS close,
        p.last  / COALESCE(f.factor, 1) AS last,
+       p.close AS published_close,
        p.prev_close / COALESCE(f.factor, 1) / COALESCE(t.factor, 1) AS prev_close,
        p.volume * COALESCE(f.factor, 1) AS volume,
        p.turnover, p.trades,

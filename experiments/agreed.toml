@@ -1,5 +1,5 @@
 # The rules agreed for the new app. `prepare` uses this file to fill daily_metrics.
-# Reasons are in docs/QUIRKS.md.
+# Report rules are in reports/. Reasons are in docs/QUIRKS.md.
 [data]
 history = "stock"
 prices = "adjusted"
@@ -29,7 +29,3 @@ recent_restricted = ["count(*) filter (where restricted)", "recent"]
 # size by itself. Always restricted or never restricted is fine.
 [every_report]
 rule = "recent_restricted = 0 or recent_restricted = recent_days"
-
-[reports.volume_spike]
-rule = """(tw + tw_prev1) / 2 >= 2 * tw_3m and gain > 0
-    and tw_prev2 is not null"""

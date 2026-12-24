@@ -1,5 +1,6 @@
 """Fill daily_metrics: every measure the reports need, one row per stock per day."""
 
+import json
 from datetime import date
 
 from . import formulas
@@ -18,8 +19,14 @@ LABELS = {
 }
 
 
-def fill(con) -> int:
-    settings, _ = formulas.load(RULES)
+def fingerprint(settings: dict) -> str:
+    """The formulas behind the figures. Report rules can change without a new `prepare`."""
+    kept = {k: v for k, v in settings.items() if k not in ("reports", "every_report")}
+    return json.dumps(kept, sort_keys=True)
+
+
+def fill(con, reports=formulas.REPORTS) -> int:
+    settings, _ = formulas.load(RULES, reports=reports)
     formulas.build(con, settings, "picks", AVERAGES)
     helpers = [name for name, *_ in con.execute("describe worked").fetchall()
                if name.startswith("first_")]
@@ -30,6 +37,8 @@ def fill(con) -> int:
         select * exclude (sn, {', '.join(f'"{h}"' for h in helpers)}) rename (isin as stock)
         from worked order by day, stock""")
     con.execute("drop table worked")
+    con.execute("create or replace table metrics_formulas as select ? as formulas",
+                [fingerprint(settings)])
     return con.execute("select count(*) from daily_metrics").fetchone()[0]
 
 
