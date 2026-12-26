@@ -25,6 +25,9 @@ lookup. The first time, it sets itself up, which takes about a minute and needs 
 - Closing the tab does not stop an update. Press **Quit** when you are done. If you forget, it stops
   by itself about 30 minutes after the page is closed.
 - Only this computer can open the page.
+- **View advanced features** (top right) shows extra buttons. For now it has **Work out figures**,
+  which runs `prepare`. Use it after changing a rule or getting a newer version. **Update now** does
+  this too, but it also downloads. The page remembers the choice.
 
 ### Give it to someone else
 

@@ -38,6 +38,8 @@ dialog .scroll { flex:1; border:1px solid var(--line); border-radius:8px } #grid
 #grid td { padding:5px 10px }
 #grid .name { position:sticky; left:0; background:var(--card); font-weight:600 } #grid th.name { background:var(--tint); z-index:1 }
 #stock { max-height:none }
+#advanced-switch { display:flex; align-items:center; gap:8px; color:var(--soft); font-size:15px; cursor:pointer }
+#advanced-switch input { padding:0; width:18px; height:18px; accent-color:var(--go); cursor:pointer }
 #picker { position:relative } #pick::after { content:" ▾"; color:var(--soft) }
 #calendar { position:absolute; z-index:5; top:calc(100% + 6px); left:0; width:308px; padding:12px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 28px #0003 }
 #calendar .row { justify-content:space-between; margin-bottom:8px } #calendar .row button { padding:4px 12px }
@@ -51,7 +53,9 @@ dialog .scroll { flex:1; border:1px solid var(--line); border-radius:8px } #grid
 </head>
 <body>
 <main>
-  <header><img src="/icon.svg" alt=""><h1>market-goblin</h1><button id="quit">Quit</button></header>
+  <header><img src="/icon.svg" alt=""><h1>market-goblin</h1>
+    <label id="advanced-switch"><input type="checkbox" id="advanced"> View advanced features</label>
+    <button id="quit">Quit</button></header>
 
   <section>
     <div class="row">
@@ -74,6 +78,14 @@ dialog .scroll { flex:1; border:1px solid var(--line); border-radius:8px } #grid
     </div>
     <p id="none" hidden></p>
     <div class="scroll"><table id="files"></table></div>
+  </section>
+
+  <section id="tools" hidden>
+    <div class="row">
+      <div class="grow"><h2>Work out the figures again</h2>
+        <p>Use this after you change a rule in <code>experiments/agreed.toml</code>, or after you get a newer version of market-goblin. It does not download anything. It takes about a minute.</p></div>
+      <button id="prepare" disabled>Work out figures</button>
+    </div>
   </section>
 
   <section>
@@ -135,11 +147,13 @@ function draw(now) {
   const running = state === "running", last = now.days[0];
   $("newest").textContent = last ? `Latest data: ${nice(last)}` : now.problem ? "The data is in use" : "No data yet";
   $("hint").textContent = now.problem ? "Another program has it open. Close that and wait a moment."
-    : running ? (now.name === "daily" ? "Updating. You can leave this open and do something else." : "Making the reports.")
+    : running ? (now.name === "daily" ? "Updating. You can leave this open and do something else."
+      : now.name === "prepare" ? "Working out the figures." : "Making the reports.")
     : !last ? "Update now downloads everything from the start. The first time takes a few hours; you can stop and carry on later."
     : last === now.today ? "You have today's data."
     : "Update after about 8:30 pm on a trading day to get that day's data.";
   $("update").disabled = running || !!now.problem; $("write").disabled = running || !days.length;
+  $("prepare").disabled = running || !days.length;
   $("stop").hidden = !running;
   $("find").querySelector("button").disabled = running;
   $("more").hidden = !lines.length;
@@ -162,10 +176,11 @@ function drawSteps(now) {
       return ["wait", state === "running" ? "Working" : "Stopped", step, state === "running" ? plain.at(-1) : ""];
     });
   } else if (now.name) {
-    items = [state === "running" ? ["wait", "Working", "Make reports", plain.at(-1) || ""]
-      : state === "ok" ? ["ok", "Done", "Make reports", ""]
-      : state === "stopped" ? ["wait", "Stopped", "Make reports", ""]
-      : ["FAILED", "Failed", "Make reports", plain.at(-1) || ""]];
+    const step = now.name === "prepare" ? "Work out the figures" : "Make reports";
+    items = [state === "running" ? ["wait", "Working", step, plain.at(-1) || ""]
+      : state === "ok" ? ["ok", "Done", step, now.name === "prepare" ? plain.at(-1) || "" : ""]
+      : state === "stopped" ? ["wait", "Stopped", step, ""]
+      : ["FAILED", "Failed", step, plain.at(-1) || ""]];
   }
   $("steps").hidden = !items.length;
   $("steps").innerHTML = items.map(([kind, word, step, note]) =>
@@ -240,6 +255,10 @@ function drawSheet() {
 
 $("update").onclick = act(async () => { await ask("/daily", {}); await poll(); });
 $("write").onclick = act(async () => { await ask("/report", {day: $("day").value}); await poll(); });
+$("prepare").onclick = act(async () => { await ask("/prepare", {}); await poll(); });
+function advanced(on) { $("tools").hidden = !on; $("advanced").checked = on; }
+try { advanced(localStorage.getItem("advanced") === "1"); } catch { advanced(false); }
+$("advanced").onchange = () => { advanced($("advanced").checked); try { localStorage.setItem("advanced", $("advanced").checked ? "1" : "0"); } catch {} };
 $("stop").onclick = act(async () => { await ask("/stop", {}); await poll(); });
 $("folder").onclick = act(() => ask("/open", {day: $("day").value}));
 $("pick").onclick = () => openCalendar($("calendar").hidden);

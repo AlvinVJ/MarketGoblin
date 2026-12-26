@@ -219,6 +219,7 @@ The starters run this for you. Each button starts the same command you would typ
 | Update now | `daily` |
 | Make reports | `report all <day>`, and `prepare` first if it is needed |
 | Look up a stock | `show <symbol> <day>` |
+| Work out figures (only with **View advanced features** on) | `prepare` |
 
 - One job runs at a time. **Stop** is safe: a day is loaded completely or not at all.
 - **View** shows a report on the page. Click a heading to sort. It shows up to 500 rows at once, and
@@ -606,7 +607,7 @@ Built-in protection:
     python -m pytest
     python -m pytest tests/test_reports.py
 
-There are 118. They use small made-up files and a temporary database, so they need no internet and
+There are 121. They use small made-up files and a temporary database, so they need no internet and
 never touch your data.
 
 | File | Checks |
@@ -621,7 +622,7 @@ never touch your data.
 | `test_reports.py` | Report rules, columns and files |
 | `test_daily.py` | The five steps, logs and backups |
 | `test_watch.py` | Watchlists: triggers, replacement, window end, flagged once, several lists, bad settings |
-| `test_gui.py` | The page: running, stopping, opening reports, and who may use it |
+| `test_gui.py` | The page: running, stopping, prepare, opening reports, and who may use it |
 
 `sample.py` makes the test files. Run the tests before each commit.
 

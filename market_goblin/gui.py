@@ -288,6 +288,8 @@ class Handler(BaseHTTPRequestHandler):
         app, result = self.server.app, {}
         if self.path == "/daily":
             app.run("daily", "daily")
+        elif self.path == "/prepare":
+            app.run("prepare", "prepare")
         elif self.path == "/report":
             app.run("report", "report", "all", str(date.fromisoformat(value["day"])))
         elif self.path == "/stop":

@@ -100,6 +100,29 @@ def test_report_works_out_figures_first_if_needed(page):
     assert page.ran == [("report", "all", DAY), ("prepare",), ("report", "all", DAY)]
 
 
+def test_the_prepare_button_runs_prepare(page):
+    page.does["prepare"] = "print('Worked out 5 rows of daily figures.')"
+    assert page("prepare", {})[0] == 200
+    now = page.finish()
+    assert (now["name"], now["state"], now["lines"]) == (
+        "prepare", "ok", ["Worked out 5 rows of daily figures."])
+    assert page.ran == [("prepare",)]
+
+
+def test_prepare_waits_for_a_running_job(page):
+    page.does["daily"] = "import time; time.sleep(30)"
+    page("daily", {})
+    status, body = page("prepare", {})
+    assert status == 400 and "already running" in body
+    page("stop", {})
+
+
+def test_the_page_has_the_advanced_switch_and_prepare_button(page):
+    status, html = page("", None)
+    assert 'id="advanced"' in html and "View advanced features" in html
+    assert 'id="tools" hidden' in html and 'id="prepare"' in html
+
+
 def test_list_view_and_open_reports(page):
     path = report(page)
     file, = json.loads(page(f"files?day={DAY}")[1])
