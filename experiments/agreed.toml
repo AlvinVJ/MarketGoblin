@@ -48,4 +48,4 @@ rule = "recent_restricted = 0 or recent_restricted = recent_days"
 trigger = "shrink >= shrink_high_max"     # its highest of the `shrink_high` period, or of all its days if fewer
                                           # (to try 100 or 50 sessions, change `shrink_high` in [periods])
 watch_window = "10 sessions"
-rule = "spike_count > 5 and close > shrink_surge_close and vinod_3m > 1.5 and v_price > 1 and dt_ratio > 1 and sma > 1"
+rule = "spike_count > 5 and close > shrink_surge_close and vinod_3m > 1.5 and v_price > 1 and sma > 1"

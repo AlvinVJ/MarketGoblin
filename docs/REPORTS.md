@@ -155,7 +155,7 @@ How it works:
 4. Sessions are trading days, not calendar days.
 
 The rule now is: DEL SPIKE COUNT above 5, close above the trigger day's close, VINOD 3M above 1.5,
-V.PRICE above 1, DT above 1 and SMA 20:10 above 1.
+V.PRICE above 1 and SMA 20:10 above 1.
 
 After changing a watchlist or `[periods]`, run `prepare` (about 35 seconds). Changing the report's
 columns does not need it. Main's 200-day column does not use these settings.
