@@ -276,9 +276,14 @@ The first 41 columns have the old names in the old order, so existing spreadshee
 This column in Main is True when today's SHRINK VOLUME is the highest of the last 200 trading days,
 today included, and False when it is not. A tie counts as True.
 
-It is blank when the stock's first trading day in the last 13 months was less than 200 trading days
-ago, since almost any day could be its highest. That covers new listings, and the few stocks that
-came back after a very long gap.
+A stock with less than 200 days of history is compared with all the days it has. A stock with 150
+days is True on a day that is the highest of its 150. It is blank only when SHRINK VOLUME itself is
+blank.
+
+*Fixed:* the column used to be blank for any stock with less than 200 days behind it. That hid new
+listings, so a new stock could never be flagged. Very young stocks are True often, because with few
+days almost any day is the highest. A stock's first day is always True. This only matters in the
+first weeks after a listing or after the first day of loaded data.
 
 ### The spike count rounds, while PERCENT SPIKE is cut
 *Built, kept from the old app*
@@ -304,8 +309,11 @@ The rule is only tested on the sessions after the trigger. A new trigger inside 
 ### Flagged once
 After a stock is flagged, it is not flagged again for the same trigger.
 
-### Needs a full window of history
-A stock needs the whole `shrink_high` period (200 sessions) of history before it can trigger. This differs from Main's 200-day column only for a few stocks that came back after a long gap, so the two can disagree for them.
+### A stock with less history is compared with all its days
+The trigger is the highest of the last `shrink_high` sessions (200), or of all the days a stock has
+if it has fewer. This matches Main's 200-day column. The watchlist can ask for a full window with
+`needs_history`, but ShrinkThenSurge does not. Its other conditions (spike count, VINOD 3M) need
+history, so a day-one trigger is never flagged.
 
 ### Settings are in agreed.toml only
 Watchlists (`[watch.<name>]`) are in `agreed.toml`. Other experiments have none. Run `prepare` after changing one.

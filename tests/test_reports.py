@@ -177,10 +177,13 @@ def test_main_keeps_the_old_columns_and_lists_everything(shipped):
 def test_shrink_volume_200_day_high(tmp_path):
     market = Market(tmp_path)
     for n in range(210):
-        # QUIET is at its quietest on day 205. NEW starts on day 20.
+        # QUIET is at its quietest on day 205. NEW starts on day 20 and is quiet then too.
         market.add(n, "NSE", "QUIET", "EQ", isin(1), 100 if n == 205 else 1000, 50)
         if n >= 20:
             market.add(n, "NSE", "NEW", "EQ", isin(2), 100 if n == 205 else 1000, 50)
+        # SHORT has 150 days. It is quiet on day 100, and its quietest on day 209.
+        if n >= 60:
+            market.add(n, "NSE", "SHORT", "EQ", isin(3), 50 if n == 209 else 300 if n == 100 else 1000, 50)
     market.reports = formulas.REPORTS
     market.finish()
 
@@ -188,9 +191,14 @@ def test_shrink_volume_200_day_high(tmp_path):
         rows = run(market, "main", day(n))["REPORT_NSE_ONLY.csv"]
         return {r["Nse Symbol"]: r["Shrink volume 200-day high"] for r in rows}
 
-    assert column(198)["QUIET"] == ""
-    assert column(205) == {"QUIET": "True", "NEW": ""}
-    assert column(206) == {"QUIET": "False", "NEW": ""}
+    # A stock with less than 200 days is compared with all the days it has.
+    assert column(205)["QUIET"] == "True" and column(205)["NEW"] == "True"
+    assert column(206)["QUIET"] == "False" and column(206)["NEW"] == "False"
+    assert column(100)["SHORT"] == "True"          # its quietest day so far, 41 days in
+    assert column(150)["SHORT"] == "False"
+    assert column(209)["SHORT"] == "True"          # 150 days of history, highest today
+    # QUIET's quieter day 205 is still inside its last 200 days on day 209.
+    assert column(209)["QUIET"] == "False"
 
 
 def test_a_later_split_does_not_change_the_published_figures(shipped):

@@ -52,5 +52,6 @@ rule = "true"
 "Days of history" = "days_13m"
 "Restricted" = "case when restricted then 'yes' end"
 "Series changed recently" = "case when recent_restricted > 0 and recent_restricted < recent_days then 'yes' end"
-# Blank if the stock has less than 200 trading days behind it.
-"Shrink volume 200-day high" = "case when days_since_first >= 199 then shrink >= shrink_200s_max end"
+# True if it is the highest of the last 200 trading days. A stock with less history is compared with
+# all the days it has.
+"Shrink volume 200-day high" = "shrink >= shrink_200s_max"

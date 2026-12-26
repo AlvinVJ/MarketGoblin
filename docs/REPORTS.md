@@ -72,7 +72,7 @@ The first 38 columns match the old app. The rest are new.
 | Days of history | Trading days behind the 13-month averages |
 | Restricted | `yes` if the stock is in a trade-to-trade series |
 | Series changed recently | `yes` if it moved in or out of a restricted series in the last 3 months |
-| Shrink volume 200-day high | True if today's shrink volume is the highest of the last 200 sessions. Blank with less than 200 sessions of history. |
+| Shrink volume 200-day high | True if today's shrink volume is the highest of the last 200 sessions. A stock with less history is compared with all the days it has. |
 
 The 200-day column is fixed at 200. Its length is not a setting.
 
@@ -138,17 +138,16 @@ A watchlist is a section named `[watch.<name>]` in `experiments/agreed.toml`. Sh
 | Setting | Meaning |
 | --- | --- |
 | `trigger` | A condition. On a day it is true, the stock goes on the watchlist. Here: `shrink >= shrink_high_max`, so shrink volume is its highest of the `shrink_high` period. |
-| `needs_history` | Optional. A period name. The stock must have data back to the start of that period before it can trigger. Here: `shrink_high`. |
+| `needs_history` | Optional. A period name. The stock must have data back to the start of that period before it can trigger. ShrinkThenSurge does not use it. |
 | `watch_window` | How many sessions after the trigger the stock is watched (`"10 sessions"`). The trigger day is not one of them. |
 | `rule` | The conditions to flag. It can use `<name>_close`, the adjusted close on the trigger day. |
 
 The length of the shrink high is the `shrink_high` period in `[periods]` (`"200 sessions"`). Use
-`"100 sessions"` or `"50 sessions"` to try other lengths. That one setting changes both the high and
-the history needed.
+`"100 sessions"` or `"50 sessions"` to try other lengths.
 
 How it works:
 
-1. A stock needs history back to the start of `needs_history` before it can trigger.
+1. A stock with less than `shrink_high` of history is compared with all the days it has. If the watchlist has `needs_history`, it must have the full period first.
 2. For the next `watch_window` sessions it is flagged on the **first** day the rule is true. It is
    flagged once per trigger, then dropped.
 3. A newer trigger replaces the one being watched. The window and the price to beat start again from
