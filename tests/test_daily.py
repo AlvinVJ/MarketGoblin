@@ -42,7 +42,7 @@ def test_does_everything(go, capsys):
     out = capsys.readouterr().out
     assert out.count("\nok ") == 5 and "Finished." in out
     assert go.reports() == ["2026-12-21", "2026-12-22", "2026-12-23"]
-    assert len(list((go.folder / "reports" / "2026-12-23").glob("*.csv"))) == 7
+    assert len(list((go.folder / "reports" / "2026-12-23").glob("*.csv"))) == 10   # 7 files, and 3 for ShrinkThenSurge
     log = (go.folder / "logs" / "2026-12-23.log").read_text(encoding="utf-8")
     assert "Daily run for 2026-12-23" in log and "Summary" in log
 

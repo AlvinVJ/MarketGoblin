@@ -293,6 +293,23 @@ work this way. Shrink Volume uses the count and needs more than 15, although a c
 `daily_metrics` keeps 10 decimals below 1,000 and 6 above. Without this, noise in the last digits
 could make the same report differ between runs.
 
+## ShrinkThenSurge
+
+### Sessions, not days
+The window is 10 trading sessions, not calendar days. A trigger on 1 Jan is watched for the next 10 sessions, skipping weekends and holidays.
+
+### The trigger day is not checked
+The rule is only tested on the sessions after the trigger. A new trigger inside the window replaces the old one.
+
+### Flagged once
+After a stock is flagged, it is not flagged again for the same trigger.
+
+### Needs a full window of history
+A stock needs the whole `shrink_high` period (200 sessions) of history before it can trigger. This differs from Main's 200-day column only for a few stocks that came back after a long gap, so the two can disagree for them.
+
+### Settings are in agreed.toml only
+Watchlists (`[watch.<name>]`) are in `agreed.toml`. Other experiments have none. Run `prepare` after changing one.
+
 ## Daily run
 
 ### A day with no files is not an error

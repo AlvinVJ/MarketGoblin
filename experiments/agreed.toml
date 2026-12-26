@@ -12,6 +12,7 @@ bse_restricted = ["T", "TS", "XT", "MT", "Z", "ZP", "P", "R"]
 4d_before = "4 sessions before today"
 200s = "200 sessions"
 recent = "3 months"                    # how far back a change of series counts
+shrink_high = "200 sessions"           # ShrinkThenSurge: how far back a shrink volume high counts
 
 # Restricted days are always 100% delivered, so they would distort the average.
 [averages]
@@ -26,6 +27,7 @@ spike_count = ["count(*) filter (where not restricted and round(dpct / dpct_13m,
 days_13m = ["count(*)", "13m"]         # how much history is behind the 13-month averages
 shrink_200s_max = ["max(shrink)", "200s"]
 days_since_first = ["sn - min(sn)", "13m"]    # trading days since its first in 13 months
+shrink_high_max = ["max(shrink)", "shrink_high"]    # for the ShrinkThenSurge trigger
 recent_days = ["count(*)", "recent"]
 recent_restricted = ["count(*) filter (where restricted)", "recent"]
 
@@ -33,3 +35,17 @@ recent_restricted = ["count(*) filter (where restricted)", "recent"]
 # size by itself. Always restricted or never restricted is fine.
 [every_report]
 rule = "recent_restricted = 0 or recent_restricted = recent_days"
+
+# Watchlists. A stock goes on a watchlist on a day its `trigger` is true, and stays for
+# `watch_window` sessions (the trigger day is not one of them). It is flagged on the first day `rule`
+# is true, then dropped. A newer trigger replaces the one being watched.
+# `needs_history` names a period: the stock must have data back to its start before it can trigger.
+# Columns are named after the watchlist: shrink_surge_flag, shrink_surge_day, shrink_surge_close
+# (the close on the trigger day), shrink_surge_sessions and shrink_surge_trigger.
+# Change a setting, then run `prepare`. To add another, copy the section and give it a new name.
+# Main's 200-day column is not affected.
+[watch.shrink_surge]
+trigger = "shrink >= shrink_high_max"     # shrink volume is its highest of the `shrink_high` period
+needs_history = "shrink_high"             # to try 100 or 50 sessions, change `shrink_high` in [periods]
+watch_window = "10 sessions"
+rule = "spike_count > 5 and close > shrink_surge_close and vinod_3m > 1.5 and v_price > 1 and dt_ratio > 1 and sma > 1"

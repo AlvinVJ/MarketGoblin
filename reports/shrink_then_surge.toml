@@ -1,0 +1,27 @@
+# R5. Shrink volume reached a new high, and within the next few sessions the price and the
+# delivery figures lined up. Flagged once, on the first day. The windows and conditions are
+# in [watch.shrink_surge] in experiments/agreed.toml.
+title = "Shrink Then Surge"
+file = "ShrinkThenSurge"
+groups = ["common", "nse_only", "bse_only"]
+rule = "shrink_surge_flag"
+order = "close / shrink_surge_close desc"
+
+[columns]
+"Date" = "day"
+"ISIN" = "listed_isin"
+"BSE code" = "bse_code"
+"Bsc Name" = "bse_name"
+"Nse Symbol" = "nse_symbol"
+"Close" = "round(published_close, 2)"
+"Gain%" = "round(gain, 2)"
+"Shrink high date" = "shrink_surge_day"
+"Sessions since shrink high" = "shrink_surge_sessions"
+"Close on shrink high day, adjusted" = "round(shrink_surge_close, 2)"
+"Above that close, %" = "round((close / shrink_surge_close - 1) * 100, 2)"
+"DEL SPIKE COUNT" = "spike_count"
+"VINOD 3M" = "vinod_3m"
+"V.PRICE" = "round(v_price, 4)"
+"DT" = "round(dt_ratio, 4)"
+"SMA 20:10" = "round(sma, 4)"
+"SHRINK VOLUME" = "round(shrink, 4)"

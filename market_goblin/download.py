@@ -15,6 +15,7 @@ from .loader import parse_file
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; market-goblin/0.2; personal use)",
            "Accept": "*/*"}
 RETRY_WAITS = (30, 90)  # seconds before the second and third tries
+QUICK_WAIT = 5          # an answer cut short on the first try is often a cold start
 
 
 class DownloadStopped(LoadError):
@@ -44,8 +45,21 @@ def sources(day: date) -> dict[str, str]:
     }
 
 
+def _cut_short(error: http.client.IncompleteRead) -> str:
+    """Say what did arrive: a very short answer is usually a refusal, not the file."""
+    got, expected = len(error.partial), error.expected
+    text = f"the answer stopped after {got:,} bytes"
+    if expected is not None:
+        text = f"the answer stopped after {got:,} of {got + expected:,} bytes"
+        if got + expected < 1000:
+            text += (f", which is too small to be the file. It began {error.partial[:60]!r}. "
+                     "The exchange, or a firewall, VPN or security program, may be blocking it")
+    return text
+
+
 def fetch(url: str, sleep=time.sleep, headers: dict | None = None) -> bytes:
     """Return the file. Retry trouble; a 404 means there is no such file."""
+    quick = True
     for wait in (*RETRY_WAITS, None):
         try:
             request = urllib.request.Request(url, headers=HEADERS | (headers or {}))
@@ -55,10 +69,14 @@ def fetch(url: str, sleep=time.sleep, headers: dict | None = None) -> bytes:
             if error.code == 404:
                 raise NoFile("not on the exchange's site (404)")
             problem = f"HTTP {error.code}"
+        except http.client.IncompleteRead as error:
+            problem = _cut_short(error)
+            if quick and wait is not None:  # once only; then the usual waits
+                wait, quick = QUICK_WAIT, False
         except (OSError, http.client.HTTPException) as error:
             problem = str(getattr(error, "reason", None) or error or type(error).__name__)
         if wait is not None:
-            print(f"    {problem}; trying again in {wait} seconds", flush=True)
+            print(f"    {url.split('/')[2]}: {problem}; trying again in {wait} seconds", flush=True)
             sleep(wait)
     raise DownloadStopped(f"{url}\n  kept failing: {problem}")
 

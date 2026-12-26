@@ -68,6 +68,9 @@ shrink_avg = ["avg(shrink)", "shrinks"]
 shrink_max = ["max(shrink)", "shrinks"]
 
 # A condition added to every report's rule.
+# The old app had no watchlists. agreed.toml adds them, as [watch.<name>].
+[watch]
+
 [every_report]
 rule = "true"
 

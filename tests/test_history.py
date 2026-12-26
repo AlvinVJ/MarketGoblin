@@ -1,5 +1,6 @@
 """The downloader and history command, against a pretend exchange."""
 
+import http.client
 import io
 import urllib.error
 import zipfile
@@ -169,3 +170,29 @@ def test_long_run_without_data_stops_and_marks_nothing(go):
     with pytest.raises(LoadError, match="7 dates in a row"):
         go(Exchange(), date(2026, 12, 1), WED)
     assert not history.no_data_days(go.settings["database"])
+
+
+@pytest.mark.parametrize("missing, small", [(22, True), (170_000, False), (None, False)])
+def test_an_answer_cut_short_says_what_arrived(monkeypatch, missing, small):
+    class Answer(io.BytesIO):
+        def read(self):
+            raise http.client.IncompleteRead(b"Blocked by", missing)
+
+    monkeypatch.setattr(download.urllib.request, "urlopen", lambda request, timeout: Answer())
+    with pytest.raises(download.DownloadStopped, match="stopped after 10") as error:
+        download.fetch("https://example.com/file.zip", sleep=lambda seconds: None)
+    assert ("Blocked by" in str(error.value)) == small
+
+
+def test_a_cut_short_first_answer_is_retried_quickly_and_only_once(monkeypatch):
+    waits, answers = [], [None, None, b"the file"]
+
+    class Answer(io.BytesIO):
+        def read(self):
+            if answers.pop(0) is None:
+                raise http.client.IncompleteRead(b"Blocked by", 22)
+            return b"the file"
+
+    monkeypatch.setattr(download.urllib.request, "urlopen", lambda request, timeout: Answer())
+    assert download.fetch("https://example.com/f.zip", sleep=waits.append) == b"the file"
+    assert waits == [download.QUICK_WAIT, 90]  # the second failure waits as before

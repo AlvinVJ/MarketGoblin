@@ -62,7 +62,7 @@ def load(name: str, folder: Path = FOLDER, reports: Path = REPORTS) -> tuple[dic
         for key, value in new.items():
             here = f"{where}{key}"
             if isinstance(value, dict):
-                if key not in old and where != "reports.":
+                if key not in old and where not in ("reports.", "watch."):
                     raise LoadError(f"{name}.toml: there is no section [{here}] in the baseline")
                 merge(old.setdefault(key, {}), value, here + ".")
             elif old.get(key) != value:
@@ -242,6 +242,73 @@ def _stocks(data: dict) -> str:
     return kinds[data["groups"]](data)
 
 
+def _sessions(where: str, text) -> int:
+    match = re.fullmatch(r"(\d+) sessions?", str(text))
+    if not match or int(match[1]) < 1:
+        raise LoadError(f'[{where}] watch_window must be a number of sessions, like "10 sessions"')
+    return int(match[1])
+
+
+WATCH_KEYS = {"trigger", "watch_window", "rule", "needs_history"}
+
+
+def _watch(con, name: str, watch: dict, periods: dict) -> None:
+    """Add one named watchlist's columns to `worked`.
+
+    A stock is *triggered* on a day when `trigger` is true (and, if `needs_history` names a
+    period, the stock has data back to the start of that period). It is then watched for
+    `watch_window` sessions, not counting the trigger day. A newer trigger replaces the one being
+    watched. The stock is *flagged* on the first day in the window when `rule` is true, and not
+    again for that trigger.
+
+    Columns added, all starting with the watchlist's name: _trigger, _day and _close (the trigger
+    being watched), _sessions (sessions since it) and _flag.
+    """
+    where = f"watch.{name}"
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+        raise LoadError(f"[{where}]: a watchlist name uses lowercase letters, digits and _")
+    if not {"trigger", "watch_window", "rule"} <= set(watch) <= WATCH_KEYS:
+        raise LoadError(f"[{where}] needs trigger, watch_window and rule, and may have "
+                        "needs_history")
+    span = _sessions(where, watch["watch_window"])
+    needs = watch.get("needs_history")
+    if needs is not None and needs not in periods:
+        raise LoadError(f"[{where}] needs_history names {needs}, which is not in [periods]")
+    have = {row[0] for row in con.execute("describe worked").fetchall()}
+    mine = [f"{name}_{part}" for part in ("trigger", "day", "close", "sessions", "flag")]
+    clash = [c for c in mine + [f"{name}_{h}" for h in ("sn", "ok", "before")] if c in have]
+    if clash:
+        raise LoadError(f"[{where}]: {', '.join(clash)} already exists as a column")
+    t, d, c, n, f = mine
+    sn, ok, before = f"{name}_sn", f"{name}_ok", f"{name}_before"
+    after = f"partition by isin order by sn range between {span} preceding and 1 preceding"
+    # a full window of history is needed, or almost any day would be its highest
+    enough = (f"min(sn) over (partition by isin order by sn rows between unbounded preceding "
+              f"and current row) <= first_{needs}") if needs else "true"
+    con.execute(f"""
+    create or replace temp table watched as
+    with a as (
+      select *, coalesce(({enough}) and ({watch["trigger"]}), false) as {t} from worked),
+    b as (
+      select *, max(case when {t} then sn end) over ({after}) as {sn},
+        arg_max(day, sn) filter (where {t}) over ({after}) as {d},
+        arg_max(close, sn) filter (where {t}) over ({after}) as {c}
+      from a),
+    c as (
+      -- a trigger day only restarts the watch; it is not checked itself
+      select *, {sn} is not null and not {t}
+        and coalesce({watch["rule"]}, false) as {ok} from b),
+    d as (
+      select *, max(case when {ok} then {sn} end) over ({after}) as {before} from c)
+    select * exclude ({sn}, {ok}, {before}) replace (
+        case when not {t} then {d} end as {d}, case when not {t} then {c} end as {c}),
+      case when not {t} then sn - {sn} end as {n},
+      {ok} and ({before} is null or {before} < {sn}) as {f}
+    from d""")
+    con.execute("drop table worked")
+    con.execute("alter table watched rename to worked")
+
+
 def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
     """Create `table`: one row per selected stock, report and day.
 
@@ -255,7 +322,8 @@ def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
     reports = formulas["reports"]
 
     used = set(extra)
-    for text in [formulas["every_report"]["rule"], *columns.values(), *(calc for calc, _ in history.values()),
+    for text in [formulas["every_report"]["rule"], *(w.get(k, "") for w in formulas.get("watch", {}).values() for k in ("trigger", "rule")),
+                 *columns.values(), *(calc for calc, _ in history.values()),
                  *(r[k] for r in reports.values() for k in ("rule", "order") if k in r),
                  *(sql for r in reports.values() for sql in r.get("columns", {}).values())]:
         used |= _names(text)
@@ -302,6 +370,8 @@ def build(con, formulas: dict, table: str, extra: tuple = ()) -> None:
     columned as (select *{listed(f"{sql} as {n}" for n, sql in columns.items())} from averaged)
     select *{listed(history_sql)}{listed(late)} from columned;
     """)
+    for name, watch in formulas.get("watch", {}).items():
+        _watch(con, name, watch, periods)
 
     con.execute(f"create or replace temp table {table} "
                 "(report varchar, market varchar, day date, isin varchar, symbol varchar)")

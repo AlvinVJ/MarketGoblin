@@ -248,6 +248,7 @@ The summary has one line per step: `ok`, `CHECK` (it carried on, but look at it)
 | `volume_spike` | `VolumeSpike` | Average trade at least twice its normal size, and the price up |
 | `tradeworth` | `TradeWorthMovement` | Delivery and trade size rising, price up 5 to 10%; top 5 |
 | `shrink_volume` | `Shrink_volume` | Volume suddenly low in a stock with many delivery spikes |
+| `shrink_then_surge` | `ShrinkThenSurge` | A stock that hit a shrink-volume high, then within 10 sessions shows rising price, delivery and trade size |
 
 File names end with the group: `NSE_BSE_COMMON` (listed on both), `NSE_ONLY` or `BSE_ONLY`.
 
@@ -356,6 +357,7 @@ They are worked out in this order. Each can use the ones before it.
 | `[averages]` | How a measure is averaged | `tw = "avg(tw)"` |
 | `[columns]` | A figure that uses averages | `dt_ratio = "dt_1w / dt_3m"` |
 | `[history]` | A calculation over past columns: `[formula, period]` | `shrink_max = ["max(shrink)", "shrinks"]` |
+| `[watch.<name>]` | A named watchlist: trigger, watch window, rule (`agreed.toml` only; see [REPORTS.md](REPORTS.md)) | `watch_window = "10 sessions"` |
 | `[every_report]` | A condition added to every rule | `rule = "tov_1m >= 0.25"` |
 | `[reports.<name>]` | A report's groups, rule, order and top | See `baseline.toml` |
 
@@ -604,7 +606,7 @@ Built-in protection:
     python -m pytest
     python -m pytest tests/test_reports.py
 
-There are 100. They use small made-up files and a temporary database, so they need no internet and
+There are 118. They use small made-up files and a temporary database, so they need no internet and
 never touch your data.
 
 | File | Checks |
@@ -618,6 +620,7 @@ never touch your data.
 | `test_compare.py` | Experiments and periods |
 | `test_reports.py` | Report rules, columns and files |
 | `test_daily.py` | The five steps, logs and backups |
+| `test_watch.py` | Watchlists: triggers, replacement, window end, flagged once, several lists, bad settings |
 | `test_gui.py` | The page: running, stopping, opening reports, and who may use it |
 
 `sample.py` makes the test files. Run the tests before each commit.
@@ -644,6 +647,7 @@ Ideas for these and more are in [TO-DO.md](TO-DO.md).
 | How do I set it up and use it? | [README](../README.md) |
 | How is it built, and how do I change it? | This one |
 | Why does it do it this way? | [QUIRKS.md](QUIRKS.md) |
+| What does each report show? Which columns? | [REPORTS.md](REPORTS.md) |
 | What were the old app's formulas? | [FORMULAS.md](FORMULAS.md) |
 | What did the old app do? | [OLD_APP_NOTES.md](OLD_APP_NOTES.md) |
 | What has been built? | [PLAN.md](PLAN.md) |
